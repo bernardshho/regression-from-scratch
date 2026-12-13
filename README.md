@@ -18,9 +18,9 @@ cd regression-from-scratch
 python -m pip install -r requirements.txt
 ```
 
-## Run the demo notebook
+## Run the project
 
-Open `run.ipynb` and run all cells (order: OLS → ridge → logit → Poisson).
+Open `run.ipynb` and choose **Run All**. The notebook is the control panel: it runs OLS → ridge → logit → Poisson, saves the latest tables and figures, and renders both the report and the five-slide presentation.
 
 Or from the project root:
 
@@ -44,14 +44,18 @@ regression-from-scratch/
 │   └── visualize.py
 ├── tests/
 ├── notebooks/
-├── output/figures/
-└── report/final_report.qmd
+├── output/
+│   ├── figures/              # latest charts from run.ipynb
+│   └── tables/               # latest coefficient tables from run.ipynb
+└── report/
+    ├── final_report.qmd
+    └── presentation.qmd
 ```
 
 ## Reproduce the main results
 
 1. Install dependencies (`requirements.txt`).
-2. Run `run.ipynb` — prints coefficient comparisons and recovery plots.
-3. Render the writeup: `quarto render report/final_report.qmd` (optional).
+2. Run all cells in `run.ipynb`.
+3. Open `report/final_report.html` and `report/presentation.html`.
 
 Simulated data use fixed seeds in `src/common.py`, so results are reproducible.

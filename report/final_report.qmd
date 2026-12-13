@@ -16,45 +16,36 @@ jupyter: python3
 
 ```{python}
 #| label: setup
-import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
-import statsmodels.api as sm
-from sklearn.linear_model import Ridge
 
 ROOT = Path("..").resolve()
-sys.path.insert(0, str(ROOT / "src"))
 FIG = ROOT / "output" / "figures"
-FIG.mkdir(parents=True, exist_ok=True)
-
-from common import simulate_ols, simulate_logistic, simulate_poisson, simulate_penalized
-from ols import add_intercept, ols
-from penalized import ridge
-from logit import logit
-from poisson import poisson
-from visualize import (
-    plot_recovery,
-    plot_ridge_recovery,
-    plot_logit_recovery,
-    plot_poisson_recovery,
-)
+TABLES = ROOT / "output" / "tables"
 
 
-def coef_table(beta_true, beta_ours, beta_pkg):
-    """True coefficients next to the recovered ones (ours and the package's)."""
-    beta_true = np.asarray(beta_true, dtype=float).ravel()
-    beta_ours = np.asarray(beta_ours, dtype=float).ravel()
-    beta_pkg = np.asarray(beta_pkg, dtype=float).ravel()
-    return pd.DataFrame({
-        "coefficient": ["intercept", "slope"],
-        "true": beta_true,
-        "ours": beta_ours,
-        "package": beta_pkg,
-        "ours − true": beta_ours - beta_true,
-        "ours − package": beta_ours - beta_pkg,
+def load_table(name):
+    table = pd.read_csv(TABLES / name)
+    return table.rename(columns={
+        "ours - true": "ours − true",
+        "ours - package": "ours − package",
+        "max ours - true": "max |ours − true|",
+        "max ours - package": "max |ours − package|",
     })
+
+
+data_summary = load_table("data_summary.csv")
+tbl_ols = load_table("ols_coefficients.csv")
+tbl_ridge = load_table("ridge_coefficients.csv")
+tbl_logit = load_table("logit_coefficients.csv")
+tbl_pois = load_table("poisson_coefficients.csv")
+validation = load_table("validation_summary.csv")
+
+logit_iterations = int(validation.loc[validation["model"] == "Logit", "iterations"].iloc[0])
+poisson_iterations = int(validation.loc[validation["model"] == "Poisson", "iterations"].iloc[0])
+max_truth_error = validation["max |ours − true|"].max()
+max_package_error = validation["max |ours − package|"].max()
 
 
 FORMATS = {
@@ -77,7 +68,7 @@ def show(table):
 
 Statistical packages return regression coefficients from a single function call, which hides how the numbers are produced. This project rebuilds four common estimators by hand in NumPy in order to understand them better: ordinary least squares (OLS) and ridge regression, which have closed-form solutions, and logistic and Poisson regression, which do not and are fitted by iteratively reweighted least squares (IRLS). Each estimator is written as explicit matrix algebra, run on simulated data with known true coefficients, and compared with those true values and with `statsmodels` or `scikit-learn`.
 
-All four hand-written estimators match the package results to about fifteen decimal places, and both IRLS fits converge in six iterations. The recovered coefficients differ from the true ones by as much as 0.24. The package differs from the truth by the same amount, so that gap comes from the random sample and not from the code.
+All four hand-written estimators match the package results to floating-point precision. Logistic IRLS converges in `{python} logit_iterations` iterations and Poisson IRLS converges in `{python} poisson_iterations`. The recovered coefficients differ from the true ones by as much as `{python} f"{max_truth_error:.2f}"`. The package differs from the truth by the same amount, so that gap comes from the random sample and not from the code.
 
 Writing the estimators out shows what a package call hides. The closed forms need a matrix inverse, which exists only when the columns of $X$ are linearly independent. The iterative fits are approximations that depend on a starting value, a tolerance and an iteration limit, and they can fail to converge.
 
@@ -146,38 +137,11 @@ Every model is run through the same four steps:
 
 ## Exploratory Analysis / Computational Results
 
-```{python}
-#| label: simulate
-X_ols, y_ols, true_ols = simulate_ols()
-X_ridge, y_ridge, true_ridge = simulate_penalized()
-X_logit, y_logit, true_logit = simulate_logistic()
-X_pois, y_pois, true_pois = simulate_poisson()
-
-
-def describe(model, outcome, X, y, beta_true):
-    return {
-        "model": model,
-        "outcome": outcome,
-        "n": len(y),
-        "range of x": f"{X.min():.1f} to {X.max():.1f}",
-        "true intercept": beta_true[0],
-        "true slope": beta_true[1],
-        "mean of y": y.mean(),
-        "min of y": y.min(),
-        "max of y": y.max(),
-    }
-```
-
 @tbl-data summarizes the three simulated datasets. The outcomes are of three different kinds: a continuous value, a 0/1 label and a non-negative count. A straight line is a reasonable mean for the first. It is not for the other two, because a probability must stay between 0 and 1 and a mean count must stay positive. That is why logistic and Poisson regression pass $\eta$ through a sigmoid or an exponential, and it is also why they lose the closed-form solution.
 
 ```{python}
 #| label: tbl-data
 #| tbl-cap: "The simulated datasets. Ridge uses the same sample as OLS."
-data_summary = pd.DataFrame([
-    describe("OLS and ridge", "continuous", X_ols, y_ols, true_ols),
-    describe("Logistic", "0 or 1", X_logit, y_logit, true_logit),
-    describe("Poisson", "count", X_pois, y_pois, true_pois),
-])
 data_summary.style.format({
     "true intercept": "{:.2f}",
     "true slope": "{:.2f}",
@@ -193,16 +157,7 @@ For each model, the figure shows the simulated data with the true, package and h
 
 ### OLS
 
-```{python}
-#| label: fig-ols
-#| fig-cap: "OLS. Left: simulated data with the true, package and hand-fitted lines. Right: the coefficients."
-pkg_ols = sm.OLS(y_ols, sm.add_constant(X_ols)).fit()
-fit_ols = ols(add_intercept(X_ols), y_ols)
-tbl_ols = coef_table(true_ols, fit_ols["beta"], pkg_ols.params)
-fig = plot_recovery(X_ols, y_ols, true_ols, fit_ols["beta"], pkg_ols.params, title="OLS")
-fig.savefig(FIG / "ols_recovery.png", dpi=120, bbox_inches="tight")
-fig
-```
+![OLS. Left: simulated data with the true, package and hand-fitted lines. Right: the coefficients.](../output/figures/ols_recovery.png){#fig-ols}
 
 ```{python}
 #| label: tbl-ols
@@ -210,27 +165,11 @@ fig
 show(tbl_ols)
 ```
 
-The hand-fitted line and the package line lie on top of each other, and the coefficients agree to about fifteen decimal places. Both are close to the true line but not equal to it.
+The hand-fitted line and the package line lie on top of each other, and the coefficients agree to floating-point precision. Both are close to the true line but not equal to it.
 
 ### Ridge
 
-```{python}
-#| label: fig-ridge
-#| fig-cap: "Ridge with λ = 10. Left: simulated data with the true, OLS, package and hand-fitted lines. Right: the coefficients."
-lam = 10.0
-pkg_ridge_model = Ridge(alpha=lam, fit_intercept=True).fit(X_ridge, y_ridge)
-pkg_ridge = np.r_[pkg_ridge_model.intercept_, pkg_ridge_model.coef_.ravel()]
-fit_ridge = ridge(add_intercept(X_ridge), y_ridge, lam=lam)
-ols_same_data = ols(add_intercept(X_ridge), y_ridge)
-tbl_ridge = coef_table(true_ridge, fit_ridge["beta"], pkg_ridge)
-tbl_ridge.insert(4, "OLS, same data", ols_same_data["beta"])
-fig = plot_ridge_recovery(
-    X_ridge, y_ridge, true_ridge, fit_ridge["beta"], pkg_ridge,
-    beta_ols=ols_same_data["beta"], title=f"Ridge (λ={lam})",
-)
-fig.savefig(FIG / "ridge_recovery.png", dpi=120, bbox_inches="tight")
-fig
-```
+![Ridge with $\lambda = 10$. Left: simulated data with the true, OLS, package and hand-fitted lines. Right: the coefficients.](../output/figures/ridge_recovery.png){#fig-ridge}
 
 ```{python}
 #| label: tbl-ridge
@@ -242,18 +181,7 @@ The hand-written ridge matches `sklearn` to the same precision. Compared with OL
 
 ### Logistic regression
 
-```{python}
-#| label: fig-logit
-#| fig-cap: "Logistic regression. Left: the 0/1 outcomes with the true, package and hand-fitted probability curves. Right: the coefficients."
-pkg_logit = sm.Logit(y_logit, sm.add_constant(X_logit)).fit(disp=False)
-fit_logit = logit(add_intercept(X_logit), y_logit)
-tbl_logit = coef_table(true_logit, fit_logit["beta"], pkg_logit.params)
-fig = plot_logit_recovery(
-    X_logit, y_logit, true_logit, fit_logit["beta"], pkg_logit.params, title="Logit"
-)
-fig.savefig(FIG / "logit_recovery.png", dpi=120, bbox_inches="tight")
-fig
-```
+![Logistic regression. Left: the 0/1 outcomes with the true, package and hand-fitted probability curves. Right: the coefficients.](../output/figures/logit_recovery.png){#fig-logit}
 
 ```{python}
 #| label: tbl-logit
@@ -265,18 +193,7 @@ The IRLS loop converges and reaches the same estimate as `statsmodels`. The gap 
 
 ### Poisson regression
 
-```{python}
-#| label: fig-poisson
-#| fig-cap: "Poisson regression. Left: the counts with the true, package and hand-fitted mean curves. Right: the coefficients."
-pkg_pois = sm.GLM(y_pois, sm.add_constant(X_pois), family=sm.families.Poisson()).fit()
-fit_pois = poisson(add_intercept(X_pois), y_pois)
-tbl_pois = coef_table(true_pois, fit_pois["beta"], pkg_pois.params)
-fig = plot_poisson_recovery(
-    X_pois, y_pois, true_pois, fit_pois["beta"], pkg_pois.params, title="Poisson"
-)
-fig.savefig(FIG / "poisson_recovery.png", dpi=120, bbox_inches="tight")
-fig
-```
+![Poisson regression. Left: the counts with the true, package and hand-fitted mean curves. Right: the coefficients.](../output/figures/poisson_recovery.png){#fig-poisson}
 
 ```{python}
 #| label: tbl-poisson
@@ -291,28 +208,11 @@ The same loop, with the mean and the weights swapped, reproduces the `statsmodel
 Two independent checks support the results, and @tbl-validation puts them side by side.
 
 - **Known truth.** The data were simulated from known coefficients, so a correct estimator must land near them. "Near" and not "on", because each estimate is computed from a finite random sample.
-- **Independent implementation.** The package fits the same model to the same data with its own code. Agreement to about $10^{-15}$ is at the limit of floating-point arithmetic.
+- **Independent implementation.** The package fits the same model to the same data with its own code. The largest coefficient difference is `{python} f"{max_package_error:.1e}"`, which is at floating-point scale.
 
 ```{python}
 #| label: tbl-validation
 #| tbl-cap: "Largest absolute difference between the hand-fitted coefficients and the true values, and between the hand-fitted coefficients and the package."
-def validation_row(model, method, table, fit=None):
-    return {
-        "model": model,
-        "method": method,
-        "iterations": "not iterative" if fit is None else str(fit["n_iter"]),
-        "converged": "not iterative" if fit is None else str(bool(fit["converged"])),
-        "max |ours − true|": table["ours − true"].abs().max(),
-        "max |ours − package|": table["ours − package"].abs().max(),
-    }
-
-
-validation = pd.DataFrame([
-    validation_row("OLS", "closed form", tbl_ols),
-    validation_row("Ridge", "closed form", tbl_ridge),
-    validation_row("Logistic", "IRLS", tbl_logit, fit_logit),
-    validation_row("Poisson", "IRLS", tbl_pois, fit_pois),
-])
 validation.style.format({
     "max |ours − true|": "{:.4f}",
     "max |ours − package|": "{:.1e}",
@@ -333,11 +233,11 @@ The second question is what writing them out exposes. Six things stood out.
 
 **2. Ridge changes the matrix that is inverted.** Ridge inverts $X^\top X + \lambda D$ in place of $X^\top X$. For any $\lambda > 0$ this matrix is invertible even when the slope columns are dependent, which is one reason ridge exists. The cost is visible in @tbl-ridge: the slope is deliberately pulled away from the OLS value. The hand-written version also makes one choice explicit, the zero in the top-left corner of $D$ that leaves the intercept unpenalized. In `sklearn` that choice is a default the user never sees.
 
-**3. Without a closed form, the answer is an approximation.** Logistic and Poisson regression have no formula, so IRLS repeats a Newton step until the step is smaller than a tolerance. The result therefore depends on three things that the closed forms do not have: a starting value, a tolerance and an iteration limit. Two implementations that choose these differently, or use a different algorithm, can give slightly different coefficients. Here the difference is below $10^{-15}$ (@tbl-validation), because Newton steps shrink very quickly near the solution and the last step leaves an error far below the tolerance. That agreement is a property of this algorithm on these data, not a guarantee.
+**3. Without a closed form, the answer is an approximation.** Logistic and Poisson regression have no formula, so IRLS repeats a Newton step until the step is smaller than a tolerance. The result therefore depends on three things that the closed forms do not have: a starting value, a tolerance and an iteration limit. Two implementations that choose these differently, or use a different algorithm, can give slightly different coefficients. Here the largest difference is `{python} f"{max_package_error:.1e}"` (@tbl-validation), because Newton steps shrink very quickly near the solution and the last step leaves an error far below the tolerance. That agreement is a property of this algorithm on these data, not a guarantee.
 
 **4. The iteration can fail.** Every IRLS step inverts $X^\top W X$, so the invertibility requirement from OLS returns at each iteration, now with weights that change as $\beta$ changes. If the two classes in a logistic regression can be separated perfectly by $x$, the likelihood has no maximum: the coefficients keep growing, the weights go to zero and the loop reaches its iteration limit without converging. This is why the function returns a `converged` flag and why it should be read.
 
-**5. "Matches the package" means matches to floating point.** Even the closed-form results differ from the package in the fifteenth decimal place. Both compute the same quantity, but with different sequences of floating-point operations. Our code forms the inverse explicitly; packages generally use a matrix factorization, which is more stable. Exact equality is not the right test of a numerical result; agreement within a small tolerance is.
+**5. "Matches the package" means matches to floating point.** Even the closed-form results differ from the package at floating-point scale. Both compute the same quantity, but with different sequences of floating-point operations. Our code forms the inverse explicitly; packages generally use a matrix factorization, which is more stable. Exact equality is not the right test of a numerical result; agreement within a small tolerance is.
 
 **6. The code needs numerical guards that the formulas do not mention.** The logistic function clips $\mu$ away from exactly 0 and 1, so that the weights and the logarithms stay finite. The Poisson function clips $\eta$ before taking the exponential, so that it does not overflow. Neither appears in the textbook update, and both are decisions a package makes silently.
 
