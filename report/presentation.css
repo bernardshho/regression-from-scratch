@@ -43,6 +43,25 @@
   font-size: 0.72em;
 }
 
+.reveal .results-slide h3 {
+  margin: 0 0 0.1em;
+}
+
+.reveal .results-slide img {
+  max-height: 235px;
+  margin-bottom: 0.05em;
+}
+
+.reveal .results-slide table {
+  font-size: 0.54em;
+  margin: 0.05em auto 0.15em;
+}
+
+.reveal .results-slide > p:last-child {
+  font-size: 0.67em;
+  margin-top: 0.25em;
+}
+
 .reveal code {
   color: #5d2a8a;
 }

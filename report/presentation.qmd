@@ -65,7 +65,7 @@ Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\bet
 :::
 :::
 
-## Results: OLS and Ridge
+## Results: OLS and Ridge {.results-slide}
 
 ::: columns
 ::: {.column width="50%"}
@@ -95,7 +95,7 @@ Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\bet
 
 **What writing it out shows:** OLS requires $(X^\top X)^{-1}$ to exist. Ridge changes the matrix being inverted and shrinks the slope toward zero.
 
-## Results: Logistic and Poisson
+## Results: Logistic and Poisson {.results-slide}
 
 ::: columns
 ::: {.column width="50%"}

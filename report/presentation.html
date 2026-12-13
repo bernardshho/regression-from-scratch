@@ -526,6 +526,21 @@ padding: 0.14em 0.35em;
 .reveal .columns p {
 font-size: 0.72em;
 }
+.reveal .results-slide h3 {
+margin: 0 0 0.1em;
+}
+.reveal .results-slide img {
+max-height: 235px;
+margin-bottom: 0.05em;
+}
+.reveal .results-slide table {
+font-size: 0.54em;
+margin: 0.05em auto 0.15em;
+}
+.reveal .results-slide > p:last-child {
+font-size: 0.67em;
+margin-top: 0.25em;
+}
 .reveal code {
 color: #5d2a8a;
 }
@@ -1070,7 +1085,7 @@ margin-right: 0; }
 <p>Logistic uses <span class="math inline">\(\mu=\operatorname{sigmoid}(X\beta)\)</span>; Poisson uses <span class="math inline">\(\mu=\exp(X\beta)\)</span>.</p>
 </div></div>
 </section>
-<section id="results-ols-and-ridge" class="slide level2">
+<section id="results-ols-and-ridge" class="slide level2 results-slide">
 <h2>Results: OLS and Ridge</h2>
 <div class="columns">
 <div class="column" style="width:50%;">
@@ -1134,7 +1149,7 @@ margin-right: 0; }
 </div></div>
 <p><strong>What writing it out shows:</strong> OLS requires <span class="math inline">\((X^\top X)^{-1}\)</span> to exist. Ridge changes the matrix being inverted and shrinks the slope toward zero.</p>
 </section>
-<section id="results-logistic-and-poisson" class="slide level2">
+<section id="results-logistic-and-poisson" class="slide level2 results-slide">
 <h2>Results: Logistic and Poisson</h2>
 <div class="columns">
 <div class="column" style="width:50%;">
