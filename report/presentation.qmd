@@ -23,10 +23,13 @@ jupyter: python3
 ```{python}
 #| include: false
 from pathlib import Path
+import json
 import pandas as pd
 
 TABLES = Path("..") / "output" / "tables"
 validation = pd.read_csv(TABLES / "validation_summary.csv")
+with open(TABLES / "run_metadata.json") as metadata_file:
+    metadata = json.load(metadata_file)
 
 
 def slide_table(model):
@@ -41,6 +44,7 @@ def slide_table(model):
 
 logit_iterations = int(validation.loc[validation["model"] == "Logit", "iterations"].iloc[0])
 poisson_iterations = int(validation.loc[validation["model"] == "Poisson", "iterations"].iloc[0])
+ridge_lambda = metadata["ridge_lambda"]
 ```
 
 **Question:** Can hand-written estimators recover known coefficients and reproduce standard packages?
@@ -100,14 +104,14 @@ slide_table("OLS")
 :::
 
 ::: {.column width="50%"}
-### Ridge ($\lambda=10$)
+### Ridge
 
 ::: {.when-use}
 **Use when:** the outcome is continuous but correlated predictors or overfitting make coefficient shrinkage useful.
 
 **Example:** predicting house price from correlated features such as square footage, bedrooms and bathrooms.
 
-**How:** generate continuous $y$ as in OLS, then estimate $\beta$ while penalizing the slopes with $\lambda\sum\beta_j^2$.
+**How:** generate continuous $y$ as in OLS, then estimate $\beta$ while penalizing the slopes with $\lambda\sum\beta_j^2$; this run uses $\lambda=$ `{python} f"{ridge_lambda:g}"`.
 :::
 
 ![](../output/figures/ridge_recovery.png){fig-alt="Ridge simulated data, fitted lines, and coefficient comparison"}

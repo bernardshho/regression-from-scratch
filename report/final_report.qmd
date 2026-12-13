@@ -1,6 +1,6 @@
 ---
-title: "Regression from Scratch: Implementing Classical Regression Estimators in NumPy"
-author: "Bernard Ho"
+title: "Regression from Scratch: Implementing Classical Regression Estimators from Vectors"
+author: "Bernard Ho 2"
 date: today
 format:
   html:
@@ -17,6 +17,7 @@ jupyter: python3
 ```{python}
 #| label: setup
 from pathlib import Path
+import json
 
 import pandas as pd
 
@@ -41,11 +42,33 @@ tbl_ridge = load_table("ridge_coefficients.csv")
 tbl_logit = load_table("logit_coefficients.csv")
 tbl_pois = load_table("poisson_coefficients.csv")
 validation = load_table("validation_summary.csv")
+with open(TABLES / "run_metadata.json") as metadata_file:
+    metadata = json.load(metadata_file)
 
 logit_iterations = int(validation.loc[validation["model"] == "Logit", "iterations"].iloc[0])
 poisson_iterations = int(validation.loc[validation["model"] == "Poisson", "iterations"].iloc[0])
 max_truth_error = validation["max |ours − true|"].max()
 max_package_error = validation["max |ours − package|"].max()
+
+
+def number(value):
+    return f"{value:g}"
+
+
+def interval(values):
+    return f"[{number(values[0])}, {number(values[1])}]"
+
+
+def coefficients(values):
+    return f"({number(values[0])}, {number(values[1])})"
+
+
+ols_input = metadata["ols_simulation"]
+logit_input = metadata["logit_simulation"]
+poisson_input = metadata["poisson_simulation"]
+ridge_lambda = metadata["ridge_lambda"]
+logit_fit_settings = metadata["logit_fit"]
+poisson_fit_settings = metadata["poisson_fit"]
 
 
 FORMATS = {
@@ -66,17 +89,19 @@ def show(table):
 
 ## Summary
 
-Statistical packages return regression coefficients from a single function call, which hides how the numbers are produced. This project rebuilds four common estimators by hand in NumPy in order to understand them better: ordinary least squares (OLS) and ridge regression, which have closed-form solutions, and logistic and Poisson regression, which do not and are fitted by iteratively reweighted least squares (IRLS). Each estimator is written as explicit matrix algebra, run on simulated data with known true coefficients, and compared with those true values and with `statsmodels` or `scikit-learn`.
+Statistical packages like `SciKit Learn` and `StatsModels` return regression coefficients from a single function call, which hides how the numbers are produced and possible issues to be aware of. This project rebuilds four common regression estimates by hand in NumPy in order to better understand what is being computed under the hood and why. 
 
-All four hand-written estimators match the package results to floating-point precision. Logistic IRLS converges in `{python} logit_iterations` iterations and Poisson IRLS converges in `{python} poisson_iterations`. The recovered coefficients differ from the true ones by as much as `{python} f"{max_truth_error:.2f}"`. The package differs from the truth by the same amount, so that gap comes from the random sample and not from the code.
+The four regression models are, OLS, Ridge, Logistic, and Poisson. OLS and Ridge both have closed-form solutions, while Logistic and Poisson do not and are fitted by iteratively reweighted least squares (IRLS); this provides 2 different methods of solving the regression problem. These four regressions also help solve for different problems, OLS and Ridge are used for continuous outcomes (Rige with penalization), while Logistic and Poisson are used for binary and count outcomes respectively.
 
-Writing the estimators out shows what a package call hides. The closed forms need a matrix inverse, which exists only when the columns of $X$ are linearly independent. The iterative fits are approximations that depend on a starting value, a tolerance and an iteration limit, and they can fail to converge.
+All four hand-written estimators match the package results to floating-point precision. The recovered coefficients differ from the true ones by as much as `{python} f"{max_truth_error:.2f}"`. The package differs from the truth by the same amount, so that gap comes from the random sample and not from the code. 
+
+
 
 ## Problem / Research Question
 
-A call such as `sm.OLS(y, X).fit()` returns coefficients without showing how they were computed. The motivation for this project is to get a better understanding of these models by recreating them. Writing each estimator as explicit matrix algebra shows what is computed, what has to be true of the data for the computation to work, and whether the answer is exact or approximate.
+When using statistical packages, a function call such as `statsmodels.OLS(y, X).fit()` returns coefficients without showing how they were computed, but simply showing the answer instead. Hence, the motivation for this project is to get a better understanding of these models by recreating them via matrix multiplication. Writing each estimator as explicit matrix algebra shows what is computed, what has to be true of the data for the computation to work, and whether the answer is exact or approximate.
 
-The project asks two questions:
+Overall, the project asks two questions:
 
 1. Can OLS, ridge, logistic and Poisson regression each be written by hand in NumPy so that they recover the known coefficients of simulated data and reproduce the package results?
 2. What does writing them by hand reveal that the package call hides?
@@ -96,11 +121,11 @@ For OLS and ridge, setting the derivative of the objective to zero gives a linea
 
 ## Data / Inputs
 
-The inputs are simulated, not observed. The functions in `src/common.py` generate each dataset with NumPy's random number generator and a fixed seed, so every run produces the same data. Each dataset has one covariate $x$ plus an intercept, and the true coefficients are chosen in advance:
+The inputs are simulated, not observed. The simulation functions generate each dataset with NumPy's random number generator and a fixed seed, so every run produces the same data. Each dataset has one covariate $x$ plus an intercept, and the true coefficients are chosen in advance:
 
-- **OLS and ridge:** $x \sim \text{Uniform}(0, 10)$ and $y = 1.5 + 0.8x + \varepsilon$ with $\varepsilon \sim N(0, 1.2^2)$, for $n = 100$. Ridge uses the same sample as OLS.
-- **Logistic:** $x \sim \text{Uniform}(0, 10)$ and $y \sim \text{Bernoulli}(\mu)$ with $\mu = 1 / (1 + e^{-(-2 + 0.6x)})$, for $n = 200$.
-- **Poisson:** $x \sim \text{Uniform}(0, 8)$ and $y \sim \text{Poisson}(\mu)$ with $\mu = e^{0.5 + 0.25x}$, for $n = 200$.
+- **OLS and ridge:** $x$ is drawn uniformly from `{python} interval(ols_input["x_range"])`; $\beta=(\beta_0,\beta_1)=$ `{python} coefficients(ols_input["beta"])`; $\varepsilon\sim N(0,\sigma^2)$ with $\sigma=$ `{python} number(ols_input["sigma"])`; and $n=$ `{python} ols_input["n"]`. Ridge uses the same sample as OLS.
+- **Logistic:** $x$ is drawn uniformly from `{python} interval(logit_input["x_range"])`; $\beta=(\beta_0,\beta_1)=$ `{python} coefficients(logit_input["beta"])`; $y\sim\operatorname{Bernoulli}(\mu)$ with $\mu=\operatorname{sigmoid}(\beta_0+\beta_1x)$; and $n=$ `{python} logit_input["n"]`.
+- **Poisson:** $x$ is drawn uniformly from `{python} interval(poisson_input["x_range"])`; $\beta=(\beta_0,\beta_1)=$ `{python} coefficients(poisson_input["beta"])`; $y\sim\operatorname{Poisson}(\mu)$ with $\mu=e^{\beta_0+\beta_1x}$; and $n=$ `{python} poisson_input["n"]`.
 
 Simulated data are used because the true coefficients are known, so the recovered values can be compared with the truth. That comparison is not possible with real data.
 
@@ -118,15 +143,15 @@ $$\hat\beta = (X^\top X)^{-1} X^\top y.$$
 
 $$\hat\beta = (X^\top X + \lambda D)^{-1} X^\top y, \qquad D = \text{diag}(0, 1, \ldots, 1).$$
 
-The results below use $\lambda = 10$.
+The results below use $\lambda=$ `{python} number(ridge_lambda)`.
 
 **Logistic regression** has no closed form. Starting from $\beta = 0$, each IRLS step computes
 
 $$\eta = X\beta, \qquad \mu = \frac{1}{1 + e^{-\eta}}, \qquad W = \text{diag}\big(\mu(1 - \mu)\big), \qquad \Delta\beta = (X^\top W X)^{-1} X^\top (y - \mu),$$
 
-and updates $\beta \leftarrow \beta + \Delta\beta$. The loop stops when $\lVert \Delta\beta \rVert < 10^{-8}$, or after 50 iterations.
+and updates $\beta \leftarrow \beta + \Delta\beta$. The loop stops when $\lVert \Delta\beta \rVert <$ `{python} f"{logit_fit_settings['tol']:.0e}"`, or after `{python} logit_fit_settings["max_iter"]` iterations.
 
-**Poisson regression** uses the same loop with $\mu = e^{\eta}$ and $W = \text{diag}(\mu)$. It starts with the intercept at $\log \bar{y}$ and the slope at zero.
+**Poisson regression** uses the same loop with $\mu = e^{\eta}$ and $W = \text{diag}(\mu)$. It starts with the intercept at $\log \bar{y}$ and the slope at zero, and stops at tolerance `{python} f"{poisson_fit_settings['tol']:.0e}"` or after `{python} poisson_fit_settings["max_iter"]` iterations.
 
 Every model is run through the same four steps:
 
