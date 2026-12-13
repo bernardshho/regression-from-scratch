@@ -28,6 +28,16 @@
   gap: 1.2em;
 }
 
+.reveal .outcome-generation {
+  font-size: 0.72em;
+  line-height: 1.2;
+  margin-top: 0.35em;
+}
+
+.reveal .outcome-generation p {
+  margin: 0;
+}
+
 .reveal table {
   font-size: 0.62em;
   margin: 0.15em auto 0.35em;

@@ -78,6 +78,10 @@ Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\bet
 :::
 :::
 
+::: {.outcome-generation}
+**How the outcomes are generated:** OLS and ridge use continuous $y$ drawn with normal noise around $X\beta$; logistic turns $X\beta$ into a probability with the sigmoid and draws binary $y$ from a Bernoulli distribution; Poisson turns $X\beta$ into a positive mean with the exponential and draws count $y$ from a Poisson distribution.
+:::
+
 ## Results: OLS and Ridge {.results-slide}
 
 ::: columns
