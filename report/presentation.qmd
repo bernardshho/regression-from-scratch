@@ -1,0 +1,132 @@
+---
+format:
+  revealjs:
+    theme: simple
+    transition: none
+    slide-number: c/t
+    embed-resources: true
+    width: 1280
+    height: 720
+    margin: 0.06
+    center: false
+    css: presentation.css
+---
+
+## Regression from Scratch
+
+### Implementing Classical Regression Estimators in NumPy
+
+**Motivation**
+
+Statistical packages return coefficients from one function call. Recreating the estimators exposes:
+
+- the matrix algebra behind each result;
+- the difference between closed-form and iterative solutions;
+- the assumptions and numerical choices hidden by package functions.
+
+**Question:** Can hand-written OLS, ridge, logistic and Poisson regression recover known coefficients and reproduce standard packages?
+
+<br>
+
+**Bernard Ho — MATH 5200**
+
+## Approach
+
+::: columns
+::: {.column width="48%"}
+### Controlled inputs
+
+- Simulate one-covariate data with known $\beta$
+- Use a fixed seed so results are reproducible
+- Fit the same sample with our function and a package
+- Compare **true**, **ours** and **package**
+:::
+
+::: {.column width="52%"}
+### Two kinds of estimator
+
+**Closed form**
+
+$$
+\hat\beta_{\text{OLS}}=(X^\top X)^{-1}X^\top y
+$$
+
+$$
+\hat\beta_{\text{ridge}}=(X^\top X+\lambda D)^{-1}X^\top y
+$$
+
+**IRLS / Newton**
+
+$$
+\Delta\beta=(X^\top W X)^{-1}X^\top(y-\mu)
+$$
+
+Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\beta)$.
+:::
+:::
+
+## Results: OLS and Ridge
+
+::: columns
+::: {.column width="50%"}
+### OLS
+
+![](../output/figures/ols_recovery.png){fig-alt="OLS simulated data, fitted lines, and coefficient comparison"}
+
+- Ours vs package: max difference $2.4\times10^{-15}$
+- $\hat\beta=(1.491,\ 0.784)$ vs true $(1.5,\ 0.8)$
+:::
+
+::: {.column width="50%"}
+### Ridge ($\lambda=10$)
+
+![](../output/figures/ridge_recovery.png){fig-alt="Ridge simulated data, fitted lines, and coefficient comparison"}
+
+- Ours vs package: max difference $1.6\times10^{-15}$
+- Ridge slope $0.776$ vs OLS slope $0.784$
+:::
+:::
+
+**What writing it out shows:** OLS requires $(X^\top X)^{-1}$ to exist. Ridge changes the matrix being inverted and shrinks the slope toward zero.
+
+## Results: Logistic and Poisson
+
+::: columns
+::: {.column width="50%"}
+### Logistic
+
+![](../output/figures/logit_recovery.png){fig-alt="Logistic simulated data, sigmoid curves, and coefficient comparison"}
+
+- IRLS converged in 6 iterations
+- Ours vs package: max difference $8.9\times10^{-16}$
+- $\hat\beta=(-1.763,\ 0.507)$ vs true $(-2.0,\ 0.6)$
+:::
+
+::: {.column width="50%"}
+### Poisson
+
+![](../output/figures/poisson_recovery.png){fig-alt="Poisson simulated counts, mean curves, and coefficient comparison"}
+
+- IRLS converged in 6 iterations
+- Ours vs package: max difference $2.8\times10^{-16}$
+- $\hat\beta=(0.461,\ 0.259)$ vs true $(0.5,\ 0.25)$
+:::
+:::
+
+**What writing it out shows:** without a closed form, the result depends on the starting value, tolerance, iteration limit and whether the algorithm converges.
+
+## Conclusion
+
+### What I learned
+
+- All four hand-written estimators reproduce `statsmodels` or `sklearn` to floating-point precision.
+- Differences from the true $\beta$ come from sampling noise; the packages differ from truth by the same amount.
+- OLS and ridge solve one matrix equation; logistic and Poisson repeat weighted least-squares steps.
+- Explicit code exposes requirements hidden by package calls:
+  - the matrix being inverted must be invertible;
+  - iterative methods return an approximation and may not converge;
+  - numerical safeguards and stopping rules matter.
+
+### Main takeaway
+
+Recreating the estimators turns regression from a black-box function call into understandable matrix operations.
