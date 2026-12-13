@@ -78,10 +78,6 @@ Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\bet
 :::
 :::
 
-::: {.outcome-generation}
-**How the outcomes are generated:** OLS and ridge use continuous $y$ drawn with normal noise around $X\beta$; logistic turns $X\beta$ into a probability with the sigmoid and draws binary $y$ from a Bernoulli distribution; Poisson turns $X\beta$ into a positive mean with the exponential and draws count $y$ from a Poisson distribution.
-:::
-
 ## Results: OLS and Ridge {.results-slide}
 
 ::: columns
@@ -92,6 +88,8 @@ Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\bet
 **Use when:** the outcome is continuous and its mean has an approximately linear relationship with the predictors.
 
 **Example:** predicting house price from square footage.
+
+**How:** calculate $\eta=X\beta$, then draw $y=\eta+\varepsilon$ where $\varepsilon\sim N(0,\sigma^2)$.
 :::
 
 ![](../output/figures/ols_recovery.png){fig-alt="OLS simulated data, fitted lines, and coefficient comparison"}
@@ -108,6 +106,8 @@ slide_table("OLS")
 **Use when:** the outcome is continuous but correlated predictors or overfitting make coefficient shrinkage useful.
 
 **Example:** predicting house price from correlated features such as square footage, bedrooms and bathrooms.
+
+**How:** generate continuous $y$ as in OLS, then estimate $\beta$ while penalizing the slopes with $\lambda\sum\beta_j^2$.
 :::
 
 ![](../output/figures/ridge_recovery.png){fig-alt="Ridge simulated data, fitted lines, and coefficient comparison"}
@@ -130,6 +130,8 @@ slide_table("Ridge")
 **Use when:** the outcome has two categories and the goal is to estimate the probability of one category.
 
 **Example:** estimating whether a borrower will default on a loan.
+
+**How:** calculate $\eta=X\beta$, transform it to $p=\operatorname{sigmoid}(\eta)$, then draw $y\sim\operatorname{Bernoulli}(p)$.
 :::
 
 ![](../output/figures/logit_recovery.png){fig-alt="Logistic simulated data, sigmoid curves, and coefficient comparison"}
@@ -148,6 +150,8 @@ IRLS converged in `{python} logit_iterations` iterations.
 **Use when:** the outcome is a non-negative count and its conditional mean is modeled on the log scale.
 
 **Example:** modeling the number of emergency-room visits per patient in a year.
+
+**How:** calculate $\eta=X\beta$, transform it to $\mu=e^\eta$, then draw $y\sim\operatorname{Poisson}(\mu)$.
 :::
 
 ![](../output/figures/poisson_recovery.png){fig-alt="Poisson simulated counts, mean curves, and coefficient comparison"}
