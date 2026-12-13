@@ -84,6 +84,10 @@ Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\bet
 ::: {.column width="50%"}
 ### OLS
 
+::: {.when-use}
+**Use when:** the outcome is continuous and its mean has an approximately linear relationship with the predictors.
+:::
+
 ![](../output/figures/ols_recovery.png){fig-alt="OLS simulated data, fitted lines, and coefficient comparison"}
 
 ```{python}
@@ -93,6 +97,10 @@ slide_table("OLS")
 
 ::: {.column width="50%"}
 ### Ridge ($\lambda=10$)
+
+::: {.when-use}
+**Use when:** the outcome is continuous but correlated predictors or overfitting make coefficient shrinkage useful.
+:::
 
 ![](../output/figures/ridge_recovery.png){fig-alt="Ridge simulated data, fitted lines, and coefficient comparison"}
 
@@ -110,6 +118,10 @@ slide_table("Ridge")
 ::: {.column width="50%"}
 ### Logistic
 
+::: {.when-use}
+**Use when:** the outcome has two categories and the goal is to estimate the probability of one category.
+:::
+
 ![](../output/figures/logit_recovery.png){fig-alt="Logistic simulated data, sigmoid curves, and coefficient comparison"}
 
 ```{python}
@@ -121,6 +133,10 @@ IRLS converged in `{python} logit_iterations` iterations.
 
 ::: {.column width="50%"}
 ### Poisson
+
+::: {.when-use}
+**Use when:** the outcome is a non-negative count and its conditional mean is modeled on the log scale.
+:::
 
 ![](../output/figures/poisson_recovery.png){fig-alt="Poisson simulated counts, mean curves, and coefficient comparison"}
 

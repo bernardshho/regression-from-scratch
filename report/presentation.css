@@ -47,8 +47,19 @@
   margin: 0 0 0.1em;
 }
 
+.reveal .when-use {
+  min-height: 2.5em;
+  font-size: 0.55em;
+  line-height: 1.15;
+  margin-bottom: 0.15em;
+}
+
+.reveal .when-use p {
+  margin: 0;
+}
+
 .reveal .results-slide img {
-  max-height: 235px;
+  max-height: 205px;
   margin-bottom: 0.05em;
 }
 
