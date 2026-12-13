@@ -48,7 +48,7 @@
 }
 
 .reveal .when-use {
-  min-height: 2.5em;
+  min-height: 4.2em;
   font-size: 0.55em;
   line-height: 1.15;
   margin-bottom: 0.15em;
@@ -59,7 +59,7 @@
 }
 
 .reveal .results-slide img {
-  max-height: 205px;
+  max-height: 180px;
   margin-bottom: 0.05em;
 }
 

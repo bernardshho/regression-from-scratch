@@ -86,6 +86,8 @@ Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\bet
 
 ::: {.when-use}
 **Use when:** the outcome is continuous and its mean has an approximately linear relationship with the predictors.
+
+**Example:** predicting house price from square footage.
 :::
 
 ![](../output/figures/ols_recovery.png){fig-alt="OLS simulated data, fitted lines, and coefficient comparison"}
@@ -100,6 +102,8 @@ slide_table("OLS")
 
 ::: {.when-use}
 **Use when:** the outcome is continuous but correlated predictors or overfitting make coefficient shrinkage useful.
+
+**Example:** predicting house price from correlated features such as square footage, bedrooms and bathrooms.
 :::
 
 ![](../output/figures/ridge_recovery.png){fig-alt="Ridge simulated data, fitted lines, and coefficient comparison"}
@@ -120,6 +124,8 @@ slide_table("Ridge")
 
 ::: {.when-use}
 **Use when:** the outcome has two categories and the goal is to estimate the probability of one category.
+
+**Example:** estimating whether a borrower will default on a loan.
 :::
 
 ![](../output/figures/logit_recovery.png){fig-alt="Logistic simulated data, sigmoid curves, and coefficient comparison"}
@@ -136,6 +142,8 @@ IRLS converged in `{python} logit_iterations` iterations.
 
 ::: {.when-use}
 **Use when:** the outcome is a non-negative count and its conditional mean is modeled on the log scale.
+
+**Example:** modeling the number of emergency-room visits per patient in a year.
 :::
 
 ![](../output/figures/poisson_recovery.png){fig-alt="Poisson simulated counts, mean curves, and coefficient comparison"}
