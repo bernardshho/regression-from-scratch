@@ -73,8 +73,11 @@ Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\bet
 
 ![](../output/figures/ols_recovery.png){fig-alt="OLS simulated data, fitted lines, and coefficient comparison"}
 
-- Ours vs package: max difference $2.4\times10^{-15}$
-- $\hat\beta=(1.491,\ 0.784)$ vs true $(1.5,\ 0.8)$
+| Estimate | Intercept | Slope |
+|---|---:|---:|
+| True | 1.500 | 0.800 |
+| Ours | 1.491 | 0.784 |
+| Package | 1.491 | 0.784 |
 :::
 
 ::: {.column width="50%"}
@@ -82,8 +85,11 @@ Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\bet
 
 ![](../output/figures/ridge_recovery.png){fig-alt="Ridge simulated data, fitted lines, and coefficient comparison"}
 
-- Ours vs package: max difference $1.6\times10^{-15}$
-- Ridge slope $0.776$ vs OLS slope $0.784$
+| Estimate | Intercept | Slope |
+|---|---:|---:|
+| True | 1.500 | 0.800 |
+| Ours | 1.537 | 0.776 |
+| Package | 1.537 | 0.776 |
 :::
 :::
 
@@ -97,9 +103,13 @@ Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\bet
 
 ![](../output/figures/logit_recovery.png){fig-alt="Logistic simulated data, sigmoid curves, and coefficient comparison"}
 
-- IRLS converged in 6 iterations
-- Ours vs package: max difference $8.9\times10^{-16}$
-- $\hat\beta=(-1.763,\ 0.507)$ vs true $(-2.0,\ 0.6)$
+| Estimate | Intercept | Slope |
+|---|---:|---:|
+| True | -2.000 | 0.600 |
+| Ours | -1.763 | 0.507 |
+| Package | -1.763 | 0.507 |
+
+IRLS converged in 6 iterations.
 :::
 
 ::: {.column width="50%"}
@@ -107,9 +117,13 @@ Logistic uses $\mu=\operatorname{sigmoid}(X\beta)$; Poisson uses $\mu=\exp(X\bet
 
 ![](../output/figures/poisson_recovery.png){fig-alt="Poisson simulated counts, mean curves, and coefficient comparison"}
 
-- IRLS converged in 6 iterations
-- Ours vs package: max difference $2.8\times10^{-16}$
-- $\hat\beta=(0.461,\ 0.259)$ vs true $(0.5,\ 0.25)$
+| Estimate | Intercept | Slope |
+|---|---:|---:|
+| True | 0.500 | 0.250 |
+| Ours | 0.461 | 0.259 |
+| Package | 0.461 | 0.259 |
+
+IRLS converged in 6 iterations.
 :::
 :::
 

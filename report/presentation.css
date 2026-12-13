@@ -28,6 +28,21 @@
   gap: 1.2em;
 }
 
+.reveal table {
+  font-size: 0.62em;
+  margin: 0.15em auto 0.35em;
+  width: 92%;
+}
+
+.reveal th,
+.reveal td {
+  padding: 0.14em 0.35em;
+}
+
+.reveal .columns p {
+  font-size: 0.72em;
+}
+
 .reveal code {
   color: #5d2a8a;
 }
