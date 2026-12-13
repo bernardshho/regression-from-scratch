@@ -1,0 +1,24 @@
+---
+title: "Exploratory checks"
+format: html
+---
+
+Quick sanity checks on simulated designs. The main demo is `../run.ipynb`.
+
+```{python}
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path("..") / "src"))
+
+from common import simulate_ols, simulate_logistic, simulate_poisson
+import numpy as np
+
+X, y, b = simulate_ols()
+print("OLS:", X.shape, "y mean", y.mean(), "true beta", b)
+
+X, y, b = simulate_logistic()
+print("Logit:", X.shape, "P(y=1)", y.mean(), "true beta", b)
+
+X, y, b = simulate_poisson()
+print("Poisson:", X.shape, "y mean", y.mean(), "true beta", b)
+```
