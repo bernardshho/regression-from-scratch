@@ -6,7 +6,7 @@ __pycache__/
 
 # Quarto render output (rebuild with: quarto render report/final_report.qmd)
 .quarto/
-*.quarto_ipynb
+*.quarto_ipynb*
 report/final_report.html
 report/final_report_files/
 
