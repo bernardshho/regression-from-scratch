@@ -124,7 +124,7 @@ fig
 tbl_ols.style.format("{:.6f}", subset=[c for c in tbl_ols.columns if c != "coefficient"])
 ```
 
-The hand OLS coefficients match `statsmodels` to machine precision. Sampling noise still leaves a small gap from the *true* simulation parameters; that gap shrinks if $n$ rises or $\sigma$ falls, which is what the large-sample unit test checks. For the Gaussian case, the classical decomposition of total variation into explained and residual pieces is available as well:
+The hand OLS coefficients match `statsmodels` to machine precision. Sampling noise still leaves a small gap from the *true* simulation parameters; that gap shrinks if $n$ rises or $\sigma$ falls. For the Gaussian case, the classical decomposition of total variation into explained and residual pieces is available as well:
 
 ```{python}
 #| label: ols-explain
@@ -161,7 +161,7 @@ fig
 tbl_ridge.style.format("{:.6f}", subset=[c for c in tbl_ridge.columns if c != "coefficient"])
 ```
 
-Agreement with `sklearn` is again essentially exact. Relative to OLS on the same draw, the ridge slope is pulled toward zero — the penalty’s intended effect — while the intercept remains unpenalized. Setting $\lambda=0$ recovers OLS exactly (covered in tests).
+Agreement with `sklearn` is again essentially exact. Relative to OLS on the same draw, the ridge slope is pulled toward zero — the penalty’s intended effect — while the intercept remains unpenalized. Setting $\lambda=0$ recovers OLS exactly.
 
 ### Iterative likelihood: logit
 
@@ -222,7 +222,7 @@ pd.DataFrame([
 ])
 ```
 
-Beyond these in-report checks, the `tests/` suite encodes the success criteria: package agreement for all four models, approximate truth recovery for large-sample OLS, ridge shrinkage versus OLS, and the $\lambda=0$ nest. Matching an independent implementation is the strongest evidence that the hand code is solving the intended problem — printed output alone would not be.
+Matching an independent implementation is the strongest evidence that the hand code is solving the intended problem — printed output alone would not be.
 
 ## Interpretation
 
@@ -241,4 +241,4 @@ Hand implementations of OLS, ridge, logit, and Poisson reproduce reference softw
 
 ## Computational Documentation
 
-Reproduction details (dependencies, how to run tests and the demo notebook, repository layout) are in the project `README.md`. This report regenerates its tables and figures when rendered with Quarto.
+Reproduction details (dependencies, how to run the demo notebook, repository layout) are in the project `README.md`. This report regenerates its tables and figures when rendered with Quarto.
