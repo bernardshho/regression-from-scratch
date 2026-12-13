@@ -1,49 +1,24 @@
 ---
-title: "Regression from Scratch: Classical Estimators in NumPy"
+title: "Regression from Scratch: Implementing Classical Regression Estimators in NumPy"
 author: "Bernard Ho"
 date: today
 format:
   html:
     toc: true
-    code-fold: true
+    embed-resources: true
+    include-in-header:
+      text: |
+        <style>.quarto-figure img { max-width: 100%; height: auto; }</style>
+execute:
+  echo: false
 jupyter: python3
 ---
 
-## Summary
-
-Everyday statistical software returns regression coefficients without exposing the linear algebra or likelihood iterations underneath. This project asks whether those estimators can be rebuilt from first principles in NumPy — OLS and ridge in closed form; logistic and Poisson regression by IRLS — and whether the results match both known simulation truth and reference libraries. On well-behaved two-dimensional designs, the hand implementations agree with `statsmodels` and `sklearn` to numerical precision, ridge visibly shrinks slopes relative to OLS, and the link function (identity, logit, or log) determines the shape of the fitted mean. The broader lesson is that “fitting a model” is either one matrix solve or a short sequence of weighted least-squares updates on a carefully chosen mean scale.
-
-## Problem / Research Question
-
-The computational objective is to implement classical regression estimators using only array and linear-algebra operations, then check that they behave like trusted software.
-
-Concretely:
-
-1. Can closed-form OLS and ridge recover coefficients that match library solvers?
-2. Can iterative maximum-likelihood fits (logit, Poisson) converge to the same estimates as `statsmodels`?
-3. What changes when we move from a linear mean to a sigmoid or exponential mean, or when we add an L2 penalty?
-
-I care about this because applied work leans on these models constantly; implementing them is the most direct way to understand what the black box is optimizing and where it can break.
-
-## Background
-
-Regression is the standard tool for relating an outcome to covariates. The models differ mainly by outcome type and link:
-
-- Continuous outcomes → Gaussian likelihood → **OLS** (and **ridge** when slopes are penalized).
-- Binary outcomes → Bernoulli likelihood → **logit** link, so $\mu=\mathrm{sigmoid}(X\beta)$.
-- Counts → Poisson likelihood → **log** link, so $\mu=\exp(X\beta)$.
-
-In every case there is a linear predictor $\eta=X\beta$. What differs is how $\eta$ becomes a mean, and whether $\beta$ is obtained from a single normal-equation solve or from Newton / IRLS steps that climb a log-likelihood. Libraries hide that distinction; this project surfaces it.
-
-## Data / Inputs
-
-Rather than a single observational dataset, the inputs are controlled simulations with known $\beta$. That makes “correctness” measurable: recover the truth, and agree with an independent implementation.
-
 ```{python}
 #| label: setup
-#| echo: false
 import sys
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
@@ -56,189 +31,328 @@ FIG.mkdir(parents=True, exist_ok=True)
 
 from common import simulate_ols, simulate_logistic, simulate_poisson, simulate_penalized
 from ols import add_intercept, ols
+from penalized import ridge
 from logit import logit
 from poisson import poisson
-from penalized import ridge
 from visualize import (
     plot_recovery,
+    plot_ridge_recovery,
     plot_logit_recovery,
     plot_poisson_recovery,
-    plot_ridge_recovery,
-    plot_ols_components,
 )
 
-def coef_table(beta_true, beta_ours, beta_pkg, names=("intercept", "slope")):
-    beta_true = np.asarray(beta_true, float).ravel()
-    beta_ours = np.asarray(beta_ours, float).ravel()
-    beta_pkg = np.asarray(beta_pkg, float).ravel()
+
+def coef_table(beta_true, beta_ours, beta_pkg):
+    """True coefficients next to the recovered ones (ours and the package's)."""
+    beta_true = np.asarray(beta_true, dtype=float).ravel()
+    beta_ours = np.asarray(beta_ours, dtype=float).ravel()
+    beta_pkg = np.asarray(beta_pkg, dtype=float).ravel()
     return pd.DataFrame({
-        "coefficient": list(names),
+        "coefficient": ["intercept", "slope"],
         "true": beta_true,
-        "package": beta_pkg,
         "ours": beta_ours,
+        "package": beta_pkg,
         "ours − true": beta_ours - beta_true,
         "ours − package": beta_ours - beta_pkg,
     })
+
+
+FORMATS = {
+    "true": "{:.4f}",
+    "ours": "{:.6f}",
+    "package": "{:.6f}",
+    "OLS, same data": "{:.6f}",
+    "ours − true": "{:+.4f}",
+    "ours − package": "{:+.1e}",
+}
+
+
+def show(table):
+    """Display a coefficient table with fixed number formats and no row index."""
+    formats = {col: fmt for col, fmt in FORMATS.items() if col in table.columns}
+    return table.style.format(formats).hide(axis="index")
 ```
 
-Each draw uses a fixed seed. Designs stay deliberately simple (one covariate plus intercept) so plots and coefficient tables stay readable. The limitation is scope: these experiments do not stress collinearity, separation, or high dimension.
+## Summary
+
+Statistical packages return regression coefficients from a single function call, which hides how the numbers are produced. This project rebuilds four common estimators by hand in NumPy in order to understand them better: ordinary least squares (OLS) and ridge regression, which have closed-form solutions, and logistic and Poisson regression, which do not and are fitted by iteratively reweighted least squares (IRLS). Each estimator is written as explicit matrix algebra, run on simulated data with known true coefficients, and compared with those true values and with `statsmodels` or `scikit-learn`.
+
+All four hand-written estimators match the package results to about fifteen decimal places, and both IRLS fits converge in six iterations. The recovered coefficients differ from the true ones by as much as 0.24. The package differs from the truth by the same amount, so that gap comes from the random sample and not from the code.
+
+Writing the estimators out shows what a package call hides. The closed forms need a matrix inverse, which exists only when the columns of $X$ are linearly independent. The iterative fits are approximations that depend on a starting value, a tolerance and an iteration limit, and they can fail to converge.
+
+## Problem / Research Question
+
+A call such as `sm.OLS(y, X).fit()` returns coefficients without showing how they were computed. The motivation for this project is to get a better understanding of these models by recreating them. Writing each estimator as explicit matrix algebra shows what is computed, what has to be true of the data for the computation to work, and whether the answer is exact or approximate.
+
+The project asks two questions:
+
+1. Can OLS, ridge, logistic and Poisson regression each be written by hand in NumPy so that they recover the known coefficients of simulated data and reproduce the package results?
+2. What does writing them by hand reveal that the package call hides?
+
+## Background
+
+All four models share a linear predictor $\eta = X\beta$. They differ in the type of outcome and in how $\eta$ is turned into the mean $\mu = E[y \mid x]$.
+
+| Model | Outcome | Mean | Solution |
+|---|---|---|---|
+| OLS | continuous | $\mu = \eta$ | closed form |
+| Ridge | continuous | $\mu = \eta$, with a penalty on the slopes | closed form |
+| Logistic | 0 or 1 | $\mu = 1 / (1 + e^{-\eta})$ | iterative |
+| Poisson | counts | $\mu = e^{\eta}$ | iterative |
+
+For OLS and ridge, setting the derivative of the objective to zero gives a linear system in $\beta$, which is solved in one step. For logistic and Poisson regression, the derivative of the log-likelihood is nonlinear in $\beta$, so there is no formula for the maximizer. It is found by Newton's method, which for these models is the same as IRLS: every step solves a weighted least-squares problem whose weights depend on the current $\beta$.
+
+## Data / Inputs
+
+The inputs are simulated, not observed. The functions in `src/common.py` generate each dataset with NumPy's random number generator and a fixed seed, so every run produces the same data. Each dataset has one covariate $x$ plus an intercept, and the true coefficients are chosen in advance:
+
+- **OLS and ridge:** $x \sim \text{Uniform}(0, 10)$ and $y = 1.5 + 0.8x + \varepsilon$ with $\varepsilon \sim N(0, 1.2^2)$, for $n = 100$. Ridge uses the same sample as OLS.
+- **Logistic:** $x \sim \text{Uniform}(0, 10)$ and $y \sim \text{Bernoulli}(\mu)$ with $\mu = 1 / (1 + e^{-(-2 + 0.6x)})$, for $n = 200$.
+- **Poisson:** $x \sim \text{Uniform}(0, 8)$ and $y \sim \text{Poisson}(\mu)$ with $\mu = e^{0.5 + 0.25x}$, for $n = 200$.
+
+Simulated data are used because the true coefficients are known, so the recovered values can be compared with the truth. That comparison is not possible with real data.
+
+The limitation is that these datasets are well behaved by construction. There is one covariate, one seed per model, no collinear columns and no perfectly separated classes. They show the estimators working, not how they fail.
 
 ## Methods
 
-**OLS.** Minimize $\|y-X\beta\|^2$. The solution is $\hat\beta=(X^\top X)^{-1}X^\top y$, with residual variance and the usual sandwich of $\hat\sigma^2(X^\top X)^{-1}$ for SEs.
+Each estimator is a function in `src/` that takes a design matrix $X$ (with a column of ones for the intercept) and an outcome vector $y$. The coefficients are computed with explicit matrix products and `np.linalg.inv`, and no fitting routine from a package.
 
-**Ridge.** Same loss plus $\lambda\sum_{j\ge 1}\beta_j^2$ (intercept free). Equivalently $\hat\beta=(X^\top X+\lambda D)^{-1}X^\top y$ with $D=\mathrm{diag}(0,1,\ldots,1)$. When $\lambda=0$, ridge collapses to OLS.
+**OLS** minimizes $\lVert y - X\beta \rVert^2$, which gives
 
-**Logit.** Maximize the Bernoulli log-likelihood. There is no closed form; IRLS / Newton updates $\beta\leftarrow\beta+(X^\top W X)^{-1}X^\top(y-\mu)$ with $\mu=\mathrm{sigmoid}(X\beta)$ and $W=\mathrm{diag}(\mu(1-\mu))$, stopping when $\|\Delta\beta\|$ is tiny.
+$$\hat\beta = (X^\top X)^{-1} X^\top y.$$
 
-**Poisson.** Same iterative structure with $\mu=\exp(X\beta)$ and $W=\mathrm{diag}(\mu)$.
+**Ridge** adds a penalty $\lambda \sum_{j \ge 1} \beta_j^2$ on the slopes and leaves the intercept unpenalized, which gives
 
-**Success criteria.** (i) coefficients match the package reference within a tight tolerance; (ii) large-sample OLS recovers truth approximately; (iii) ridge with $\lambda>0$ shrinks the slope relative to OLS; (iv) iterative solvers report convergence.
+$$\hat\beta = (X^\top X + \lambda D)^{-1} X^\top y, \qquad D = \text{diag}(0, 1, \ldots, 1).$$
+
+The results below use $\lambda = 10$.
+
+**Logistic regression** has no closed form. Starting from $\beta = 0$, each IRLS step computes
+
+$$\eta = X\beta, \qquad \mu = \frac{1}{1 + e^{-\eta}}, \qquad W = \text{diag}\big(\mu(1 - \mu)\big), \qquad \Delta\beta = (X^\top W X)^{-1} X^\top (y - \mu),$$
+
+and updates $\beta \leftarrow \beta + \Delta\beta$. The loop stops when $\lVert \Delta\beta \rVert < 10^{-8}$, or after 50 iterations.
+
+**Poisson regression** uses the same loop with $\mu = e^{\eta}$ and $W = \text{diag}(\mu)$. It starts with the intercept at $\log \bar{y}$ and the slope at zero.
+
+Every model is run through the same four steps:
+
+1. Simulate data with known coefficients.
+2. Fit the model with a package: `statsmodels` (`OLS`, `Logit`, and `GLM` with a Poisson family) or `sklearn.linear_model.Ridge`.
+3. Fit the model with the hand-written function.
+4. Compare the true, hand-fitted and package coefficients in a table and a chart.
 
 ## Exploratory Analysis / Computational Results
 
-Before trusting any estimator, it helps to see what the simulated worlds look like: a linear cloud for OLS/ridge, 0/1 labels along a rising probability for logit, and counts whose mean grows exponentially for Poisson. The recovery figures below are the exploratory view and the main visual evidence at once — data, true mean curve, package fit, and our fit on the same axes.
+```{python}
+#| label: simulate
+X_ols, y_ols, true_ols = simulate_ols()
+X_ridge, y_ridge, true_ridge = simulate_penalized()
+X_logit, y_logit, true_logit = simulate_logistic()
+X_pois, y_pois, true_pois = simulate_poisson()
 
-What stands out immediately is that “fit” is not the same geometric object in each panel: a straight line, an S-curve between 0 and 1, or a rising exponential mean. That is the link function doing work.
+
+def describe(model, outcome, X, y, beta_true):
+    return {
+        "model": model,
+        "outcome": outcome,
+        "n": len(y),
+        "range of x": f"{X.min():.1f} to {X.max():.1f}",
+        "true intercept": beta_true[0],
+        "true slope": beta_true[1],
+        "mean of y": y.mean(),
+        "min of y": y.min(),
+        "max of y": y.max(),
+    }
+```
+
+@tbl-data summarizes the three simulated datasets. The outcomes are of three different kinds: a continuous value, a 0/1 label and a non-negative count. A straight line is a reasonable mean for the first. It is not for the other two, because a probability must stay between 0 and 1 and a mean count must stay positive. That is why logistic and Poisson regression pass $\eta$ through a sigmoid or an exponential, and it is also why they lose the closed-form solution.
+
+```{python}
+#| label: tbl-data
+#| tbl-cap: "The simulated datasets. Ridge uses the same sample as OLS."
+data_summary = pd.DataFrame([
+    describe("OLS and ridge", "continuous", X_ols, y_ols, true_ols),
+    describe("Logistic", "0 or 1", X_logit, y_logit, true_logit),
+    describe("Poisson", "count", X_pois, y_pois, true_pois),
+])
+data_summary.style.format({
+    "true intercept": "{:.2f}",
+    "true slope": "{:.2f}",
+    "mean of y": "{:.2f}",
+    "min of y": "{:.2f}",
+    "max of y": "{:.2f}",
+}).hide(axis="index")
+```
 
 ## Main Results
 
-### Closed form: OLS
+For each model, the figure shows the simulated data with the true, package and hand-fitted curves on the left, and the three sets of coefficients on the right. The table lists the true coefficients next to the recovered ones. "Ours" is the hand-written estimator.
+
+### OLS
 
 ```{python}
-#| label: ols-results
-#| echo: false
-#| fig-cap: "OLS on simulated Gaussian data. Left: data and fitted lines. Right: true vs package vs hand coefficients."
-X, y, beta_true = simulate_ols()
-pkg = sm.OLS(y, sm.add_constant(X)).fit()
-ours = ols(add_intercept(X), y)
-tbl_ols = coef_table(beta_true, ours["beta"], pkg.params)
-fig = plot_recovery(X, y, beta_true, ours["beta"], pkg.params, title="OLS")
+#| label: fig-ols
+#| fig-cap: "OLS. Left: simulated data with the true, package and hand-fitted lines. Right: the coefficients."
+pkg_ols = sm.OLS(y_ols, sm.add_constant(X_ols)).fit()
+fit_ols = ols(add_intercept(X_ols), y_ols)
+tbl_ols = coef_table(true_ols, fit_ols["beta"], pkg_ols.params)
+fig = plot_recovery(X_ols, y_ols, true_ols, fit_ols["beta"], pkg_ols.params, title="OLS")
 fig.savefig(FIG / "ols_recovery.png", dpi=120, bbox_inches="tight")
 fig
 ```
 
 ```{python}
-#| label: ols-table
-#| echo: false
-tbl_ols.style.format("{:.6f}", subset=[c for c in tbl_ols.columns if c != "coefficient"])
+#| label: tbl-ols
+#| tbl-cap: "OLS: true and recovered coefficients."
+show(tbl_ols)
 ```
 
-The hand OLS coefficients match `statsmodels` to machine precision. Sampling noise still leaves a small gap from the *true* simulation parameters; that gap shrinks if $n$ rises or $\sigma$ falls. For the Gaussian case, the classical decomposition of total variation into explained and residual pieces is available as well:
+The hand-fitted line and the package line lie on top of each other, and the coefficients agree to about fifteen decimal places. Both are close to the true line but not equal to it.
+
+### Ridge
 
 ```{python}
-#| label: ols-explain
-#| echo: false
-#| fig-cap: "Anatomy of the OLS fit: residuals, σ², R², covariance, and Wald-style inference."
-fig = plot_ols_components(ours, X, y)
-fig.savefig(FIG / "ols_explain.png", dpi=100, bbox_inches="tight")
-fig
-```
-
-### Closed form with a penalty: ridge
-
-```{python}
-#| label: ridge-results
-#| echo: false
-#| fig-cap: "Ridge (λ = 10) compared with the true line and unpenalized OLS on the same sample."
+#| label: fig-ridge
+#| fig-cap: "Ridge with λ = 10. Left: simulated data with the true, OLS, package and hand-fitted lines. Right: the coefficients."
 lam = 10.0
-X, y, beta_true = simulate_penalized()
-pkg_model = Ridge(alpha=lam, fit_intercept=True).fit(X, y)
-pkg = np.r_[pkg_model.intercept_, pkg_model.coef_.ravel()]
-ours = ridge(add_intercept(X), y, lam=lam)
-ols_fit = ols(add_intercept(X), y)
-tbl_ridge = coef_table(beta_true, ours["beta"], pkg)
+pkg_ridge_model = Ridge(alpha=lam, fit_intercept=True).fit(X_ridge, y_ridge)
+pkg_ridge = np.r_[pkg_ridge_model.intercept_, pkg_ridge_model.coef_.ravel()]
+fit_ridge = ridge(add_intercept(X_ridge), y_ridge, lam=lam)
+ols_same_data = ols(add_intercept(X_ridge), y_ridge)
+tbl_ridge = coef_table(true_ridge, fit_ridge["beta"], pkg_ridge)
+tbl_ridge.insert(4, "OLS, same data", ols_same_data["beta"])
 fig = plot_ridge_recovery(
-    X, y, beta_true, ours["beta"], pkg, beta_ols=ols_fit["beta"], title=f"Ridge (λ={lam})"
+    X_ridge, y_ridge, true_ridge, fit_ridge["beta"], pkg_ridge,
+    beta_ols=ols_same_data["beta"], title=f"Ridge (λ={lam})",
 )
 fig.savefig(FIG / "ridge_recovery.png", dpi=120, bbox_inches="tight")
 fig
 ```
 
 ```{python}
-#| label: ridge-table
-#| echo: false
-tbl_ridge.style.format("{:.6f}", subset=[c for c in tbl_ridge.columns if c != "coefficient"])
+#| label: tbl-ridge
+#| tbl-cap: "Ridge (λ = 10): true and recovered coefficients, with the OLS fit on the same data for comparison."
+show(tbl_ridge)
 ```
 
-Agreement with `sklearn` is again essentially exact. Relative to OLS on the same draw, the ridge slope is pulled toward zero — the penalty’s intended effect — while the intercept remains unpenalized. Setting $\lambda=0$ recovers OLS exactly.
+The hand-written ridge matches `sklearn` to the same precision. Compared with OLS on the same data, the ridge slope is smaller. This is the penalty doing what it is meant to do: it pulls the slope toward zero, and the unpenalized intercept moves to compensate.
 
-### Iterative likelihood: logit
+### Logistic regression
 
 ```{python}
-#| label: logit-results
-#| echo: false
-#| fig-cap: "Logistic fit: binary outcomes and sigmoid mean curves for true, package, and hand estimates."
-X, y, beta_true = simulate_logistic()
-pkg = sm.Logit(y, sm.add_constant(X)).fit(disp=False)
-ours = logit(add_intercept(X), y)
-tbl_logit = coef_table(beta_true, ours["beta"], pkg.params)
-fig = plot_logit_recovery(X, y, beta_true, ours["beta"], pkg.params, title="Logit")
+#| label: fig-logit
+#| fig-cap: "Logistic regression. Left: the 0/1 outcomes with the true, package and hand-fitted probability curves. Right: the coefficients."
+pkg_logit = sm.Logit(y_logit, sm.add_constant(X_logit)).fit(disp=False)
+fit_logit = logit(add_intercept(X_logit), y_logit)
+tbl_logit = coef_table(true_logit, fit_logit["beta"], pkg_logit.params)
+fig = plot_logit_recovery(
+    X_logit, y_logit, true_logit, fit_logit["beta"], pkg_logit.params, title="Logit"
+)
 fig.savefig(FIG / "logit_recovery.png", dpi=120, bbox_inches="tight")
 fig
 ```
 
 ```{python}
-#| label: logit-table
-#| echo: false
-tbl_logit.style.format("{:.6f}", subset=[c for c in tbl_logit.columns if c != "coefficient"])
+#| label: tbl-logit
+#| tbl-cap: "Logistic regression: true and recovered coefficients."
+show(tbl_logit)
 ```
 
-IRLS converges in a handful of iterations and lands on the same MLE as `statsmodels`. Finite-sample estimates still differ from the simulation truth — binary data are less informative than Gaussian outcomes of the same $n$ — but the *implementation* matches the library. Coefficients live on the log-odds scale; $\exp(\beta_j)$ is the odds ratio.
+The IRLS loop converges and reaches the same estimate as `statsmodels`. The gap between the recovered and the true coefficients is the largest of the four models, and it is visible in the figure as a fitted curve that is slightly flatter than the true one.
 
-### Iterative likelihood: Poisson
+### Poisson regression
 
 ```{python}
-#| label: poisson-results
-#| echo: false
-#| fig-cap: "Poisson fit: counts and exponential mean curves for true, package, and hand estimates."
-X, y, beta_true = simulate_poisson()
-pkg = sm.GLM(y, sm.add_constant(X), family=sm.families.Poisson()).fit()
-ours = poisson(add_intercept(X), y)
-tbl_pois = coef_table(beta_true, ours["beta"], pkg.params)
-fig = plot_poisson_recovery(X, y, beta_true, ours["beta"], pkg.params, title="Poisson")
+#| label: fig-poisson
+#| fig-cap: "Poisson regression. Left: the counts with the true, package and hand-fitted mean curves. Right: the coefficients."
+pkg_pois = sm.GLM(y_pois, sm.add_constant(X_pois), family=sm.families.Poisson()).fit()
+fit_pois = poisson(add_intercept(X_pois), y_pois)
+tbl_pois = coef_table(true_pois, fit_pois["beta"], pkg_pois.params)
+fig = plot_poisson_recovery(
+    X_pois, y_pois, true_pois, fit_pois["beta"], pkg_pois.params, title="Poisson"
+)
 fig.savefig(FIG / "poisson_recovery.png", dpi=120, bbox_inches="tight")
 fig
 ```
 
 ```{python}
-#| label: poisson-table
-#| echo: false
-tbl_pois.style.format("{:.6f}", subset=[c for c in tbl_pois.columns if c != "coefficient"])
+#| label: tbl-poisson
+#| tbl-cap: "Poisson regression: true and recovered coefficients."
+show(tbl_pois)
 ```
 
-The same Newton pattern works after swapping the mean and weights. Package agreement is again at floating-point noise levels. Here $\exp(\beta_j)$ multiplies the mean count — a rate ratio rather than an odds ratio.
+The same loop, with the mean and the weights swapped, reproduces the `statsmodels` Poisson fit.
 
 ## Validation and Robustness
 
+Two independent checks support the results, and @tbl-validation puts them side by side.
+
+- **Known truth.** The data were simulated from known coefficients, so a correct estimator must land near them. "Near" and not "on", because each estimate is computed from a finite random sample.
+- **Independent implementation.** The package fits the same model to the same data with its own code. Agreement to about $10^{-15}$ is at the limit of floating-point arithmetic.
+
 ```{python}
-#| label: validation-summary
-#| echo: false
-pd.DataFrame([
-    {"model": "OLS", "max |ours − package|": np.max(np.abs(tbl_ols["ours − package"]))},
-    {"model": "Ridge", "max |ours − package|": np.max(np.abs(tbl_ridge["ours − package"]))},
-    {"model": "Logit", "max |ours − package|": np.max(np.abs(tbl_logit["ours − package"]))},
-    {"model": "Poisson", "max |ours − package|": np.max(np.abs(tbl_pois["ours − package"]))},
+#| label: tbl-validation
+#| tbl-cap: "Largest absolute difference between the hand-fitted coefficients and the true values, and between the hand-fitted coefficients and the package."
+def validation_row(model, method, table, fit=None):
+    return {
+        "model": model,
+        "method": method,
+        "iterations": "not iterative" if fit is None else str(fit["n_iter"]),
+        "converged": "not iterative" if fit is None else str(bool(fit["converged"])),
+        "max |ours − true|": table["ours − true"].abs().max(),
+        "max |ours − package|": table["ours − package"].abs().max(),
+    }
+
+
+validation = pd.DataFrame([
+    validation_row("OLS", "closed form", tbl_ols),
+    validation_row("Ridge", "closed form", tbl_ridge),
+    validation_row("Logistic", "IRLS", tbl_logit, fit_logit),
+    validation_row("Poisson", "IRLS", tbl_pois, fit_pois),
 ])
+validation.style.format({
+    "max |ours − true|": "{:.4f}",
+    "max |ours − package|": "{:.1e}",
+}).hide(axis="index")
 ```
 
-Matching an independent implementation is the strongest evidence that the hand code is solving the intended problem — printed output alone would not be.
+The two columns answer different questions. The difference from the package says whether the code is right, and it is essentially zero for all four models. The difference from the truth says how much a sample of this size can reveal, and it is far larger. The package estimate is off from the truth by the same amount as ours, so that gap belongs to the data and not to the implementation.
 
-## Interpretation
+The checks are narrow. Each model was run on one dataset with one seed and one covariate, and only the coefficients were compared. The standard errors that the functions also compute were not checked against the packages, and no difficult case, such as collinear columns or separated classes, was run.
 
-The original question was how estimators turn data into coefficients, and whether a from-scratch NumPy version can be trusted. The answer is split cleanly by method class:
+## Interpretation and Discussion
 
-- **Closed form** (OLS, ridge): one inverse and multiply; libraries and hand code coincide.
-- **IRLS** (logit, Poisson): short Newton loops on a likelihood; the update looks like weighted least squares with a link-specific mean and weight.
+The first question has a clear answer. Each of the four estimators can be written in a few lines of matrix algebra, and each recovers the simulated coefficients as well as the package does.
 
-What changes across models is not the existence of $X\beta$, but the map from $\eta$ to $\mu$ and the objective being optimized. Ridge shows that changing the objective (adding $\lambda$) changes the estimate even when the data are held fixed.
+The second question is what writing them out exposes. Six things stood out.
 
-**Limitations.** Everything here is two-dimensional and well behaved. Collinearity stress tests, lasso, and survival models were cut so the project could be finished carefully. IRLS can still fail under complete separation or pathological means; those regimes were not the focus.
+**1. The closed form needs an inverse that may not exist.** The OLS formula uses $(X^\top X)^{-1}$. That inverse exists only when the columns of $X$ are linearly independent, which also requires at least as many rows as columns. If one column is a copy or a combination of others, there is no inverse and the formula has no answer. If the columns are nearly dependent, the inverse exists but is numerically unstable, and the coefficients it produces can be meaningless. A package call does not show this requirement. `statsmodels`, for example, uses a pseudo-inverse by default and returns coefficients even when the design is singular.
+
+**2. Ridge changes the matrix that is inverted.** Ridge inverts $X^\top X + \lambda D$ in place of $X^\top X$. For any $\lambda > 0$ this matrix is invertible even when the slope columns are dependent, which is one reason ridge exists. The cost is visible in @tbl-ridge: the slope is deliberately pulled away from the OLS value. The hand-written version also makes one choice explicit, the zero in the top-left corner of $D$ that leaves the intercept unpenalized. In `sklearn` that choice is a default the user never sees.
+
+**3. Without a closed form, the answer is an approximation.** Logistic and Poisson regression have no formula, so IRLS repeats a Newton step until the step is smaller than a tolerance. The result therefore depends on three things that the closed forms do not have: a starting value, a tolerance and an iteration limit. Two implementations that choose these differently, or use a different algorithm, can give slightly different coefficients. Here the difference is below $10^{-15}$ (@tbl-validation), because Newton steps shrink very quickly near the solution and the last step leaves an error far below the tolerance. That agreement is a property of this algorithm on these data, not a guarantee.
+
+**4. The iteration can fail.** Every IRLS step inverts $X^\top W X$, so the invertibility requirement from OLS returns at each iteration, now with weights that change as $\beta$ changes. If the two classes in a logistic regression can be separated perfectly by $x$, the likelihood has no maximum: the coefficients keep growing, the weights go to zero and the loop reaches its iteration limit without converging. This is why the function returns a `converged` flag and why it should be read.
+
+**5. "Matches the package" means matches to floating point.** Even the closed-form results differ from the package in the fifteenth decimal place. Both compute the same quantity, but with different sequences of floating-point operations. Our code forms the inverse explicitly; packages generally use a matrix factorization, which is more stable. Exact equality is not the right test of a numerical result; agreement within a small tolerance is.
+
+**6. The code needs numerical guards that the formulas do not mention.** The logistic function clips $\mu$ away from exactly 0 and 1, so that the weights and the logarithms stay finite. The Poisson function clips $\eta$ before taking the exponential, so that it does not overflow. Neither appears in the textbook update, and both are decisions a package makes silently.
+
+One more point follows from the tables. A recovered coefficient is not the true coefficient. In @tbl-logit the hand-fitted slope and the package slope agree with each other and both differ from the truth. A correct implementation recovers the best estimate for the sample it is given, and that estimate carries the sample's noise.
+
+**Limitations.** Every experiment here has one covariate, one seed and well-behaved data. The failure cases in points 1 and 4 follow from the formulas and are not demonstrated in this report. Only the coefficients were validated. The explicit inverse is the least stable way to solve these systems, and was chosen for clarity, not for numerical quality.
 
 ## Conclusion
 
-Hand implementations of OLS, ridge, logit, and Poisson reproduce reference software on simulated designs and make the closed-form versus iterative split tangible. The principal takeaway is modest but useful: once the linear predictor and link are explicit, the “mystery” of library output largely reduces to either a normal equation or a few Newton steps — both of which can be written, tested, and plotted directly.
+OLS, ridge, logistic and Poisson regression can each be written by hand in NumPy, and on simulated data the hand-written versions reproduce `statsmodels` and `sklearn` to the limit of floating-point precision. The main thing learned is what the package call hides: closed-form estimators depend on a matrix inverse that must exist, and iterative estimators return an approximation whose quality depends on a start value, a tolerance and whether the loop converges.
+
+The main limitation is that the estimators were only exercised on easy data. Two questions are left open. How do the hand-written versions behave when the columns of $X$ are nearly collinear, and how large can the difference from a package become when the iteration is stopped at a looser tolerance?
+
+Possible extensions are designs with several covariates, including collinear ones; replacing the explicit inverse with a QR factorization and comparing stability; and estimators with no closed form of a different kind, such as the lasso.
 
 ## Computational Documentation
 
-Reproduction details (dependencies, how to run the demo notebook, repository layout) are in the project `README.md`. This report regenerates its tables and figures when rendered with Quarto.
+The code, the simulated-data generators and the notebook that runs all four models are in the repository at <https://github.com/bernardshho/regression-from-scratch>. Its `README.md` explains the installation, the layout and how to run the analysis. Every table and figure in this report is produced by code when the report is rendered.
