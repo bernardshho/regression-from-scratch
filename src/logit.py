@@ -63,11 +63,12 @@ def logit(X, y, max_iter=50, tol=1e-8):
         w = mu * (1.0 - mu)
         W = np.diag(w)                 # full diagonal weight matrix
         resid = y - mu
-        # calculate the log-likelihood gradient and Fisher information
+        # gradient: direction in which the log-likelihood increases
         score = X.T @ resid            # ∇ℓ(β) = X^T (y - μ)
+        # curvature: used to scale that direction
         XtWX = X.T @ W @ X             # X^T W X written out fully
 
-        # calculate the Newton step and update the coefficients
+        # resulting direction and size of the next step
         XtWX_inv = np.linalg.inv(XtWX)
         delta_beta = XtWX_inv @ score   # Δβ
         betas = betas + delta_beta      # β^{(t+1)}
