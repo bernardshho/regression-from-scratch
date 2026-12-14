@@ -165,13 +165,3 @@ def interpret_logit(out, names=None):
 
     print(f"log-likelihood = {out['loglik']:.4f}")
     print(f"IRLS iterations = {out['n_iter']}  (converged={out['converged']})")
-
-
-def predict_proba(X, beta):
-    """P(y=1|X) = sigmoid(X β)"""
-    return sigmoid(np.asarray(X, dtype=float) @ np.asarray(beta, dtype=float))
-
-
-def predict(X, beta, threshold=0.5):
-    """Hard 0/1 prediction from probability threshold."""
-    return (predict_proba(X, beta) >= threshold).astype(float)
