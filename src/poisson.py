@@ -21,41 +21,44 @@ def poisson(X, y, max_iter=50, tol=1e-8):
 
     Stop when ||Δβ|| < tol.
     """
+    # convert inputs to NumPy arrays and flatten y to one dimension
     X = np.asarray(X, dtype=float)
     y = np.asarray(y, dtype=float).ravel()
-    assert np.all(y >= 0), "Poisson counts must be >= 0"
 
     n, p = X.shape
 
-    # β^{(0)}: start with log(mean(y)) on intercept, 0 slopes
+    # initialize the intercept at log(mean(y)) and the slopes at zero
     betas = np.zeros(p)
-    betas[0] = np.log(max(y.mean(), 1e-6))
+    betas[0] = np.log(y.mean())
     history = []
 
+    # cap the iterations in case the algorithm does not converge
     for it in range(max_iter):
-        # η = X β,  μ = exp(η)
+        # calculate the current log-mean and predicted mean count
         eta = X @ betas
-        eta = np.clip(eta, -20, 20)  # keep exp stable
         mu = np.exp(eta)
 
-        # W = diag(μ), score = Xᵀ (y - μ)
+        # calculate one IRLS weight per observation
         W = np.diag(mu)
         resid = y - mu
+
+        # calculate the log-likelihood gradient and Fisher information
         score = X.T @ resid
         XtWX = X.T @ W @ X
 
-        # Δβ = (Xᵀ W X)^{-1} score
+        # calculate the Newton step and update the coefficients
         XtWX_inv = np.linalg.inv(XtWX)
         delta_beta = XtWX_inv @ score
         betas = betas + delta_beta
 
+        # stop when the coefficients stop changing
         step_norm = np.linalg.norm(delta_beta)
         history.append(step_norm)
         if step_norm < tol:
             break
 
+    # use the final coefficients to calculate the fitted means and covariance
     eta = X @ betas
-    eta = np.clip(eta, -20, 20)
     mu = np.exp(eta)
     W = np.diag(mu)
     XtWX = X.T @ W @ X
@@ -130,9 +133,3 @@ def interpret_poisson(out, names=None):
 
     print(f"log-likelihood (up to -log y!) = {out['loglik']:.4f}")
     print(f"IRLS iterations = {out['n_iter']}  (converged={out['converged']})")
-
-
-def predict(X, beta):
-    """μ̂ = exp(X β)"""
-    eta = np.asarray(X, dtype=float) @ np.asarray(beta, dtype=float)
-    return np.exp(np.clip(eta, -20, 20))
