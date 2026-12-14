@@ -1,6 +1,6 @@
 ---
 title: "Regression from Scratch: Implementing Classical Regression Estimators from Vectors"
-author: "Bernard Ho 2"
+author: "Bernard Ho"
 date: today
 format:
   html:
