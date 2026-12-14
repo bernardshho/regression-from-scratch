@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 
 def compare_estimates(beta_true, beta_ours, beta_pkg, names=None):
     """
-    Show true / package / ours coefficients and absolute differences.
+    Show true / package / hand-written coefficients and absolute differences.
 
     Returns a dict; also prints a small table for notebook use.
     """
@@ -22,7 +22,10 @@ def compare_estimates(beta_true, beta_ours, beta_pkg, names=None):
     diff_pkg_true = beta_pkg - beta_true
     diff_ours_pkg = beta_ours - beta_pkg
 
-    header = f"{'name':<12} {'true':>10} {'pkg':>10} {'ours':>10} {'ours-true':>12} {'pkg-true':>12} {'ours-pkg':>12}"
+    header = (
+        f"{'name':<12} {'true':>10} {'pkg':>10} {'hand-written':>13} "
+        f"{'hand-true':>12} {'pkg-true':>12} {'hand-pkg':>12}"
+    )
     print(header)
     print("-" * len(header))
     for i, name in enumerate(names):
@@ -59,8 +62,8 @@ def plot_recovery(X, y, beta_true, beta_ours, beta_pkg=None, title="OLS recovery
     """
     Common recovery plot for well-behaved 2D regressions (one feature + intercept).
 
-    Left:  simulated (x, y) with true / package / ours fitted lines
-    Right: coefficient comparison (true vs package vs ours)
+    Left:  simulated (x, y) with true / package / hand-written fitted lines
+    Right: coefficient comparison (true vs package vs hand-written)
     """
     X = np.asarray(X, dtype=float)
     y = np.asarray(y, dtype=float).ravel()
@@ -83,7 +86,7 @@ def plot_recovery(X, y, beta_true, beta_ours, beta_pkg=None, title="OLS recovery
     ax.plot(xx, beta_true[0] + beta_true[1] * xx, color="#27ae60", lw=2.2, label="true")
     if beta_pkg is not None:
         ax.plot(xx, beta_pkg[0] + beta_pkg[1] * xx, color="#2980b9", lw=2.0, ls="--", label="package")
-    ax.plot(xx, beta_ours[0] + beta_ours[1] * xx, color="#c0392b", lw=2.0, ls=":", label="ours")
+    ax.plot(xx, beta_ours[0] + beta_ours[1] * xx, color="#c0392b", lw=2.0, ls=":", label="hand-written")
     ax.set_xlabel("x")
     ax.set_ylabel("y")
     ax.set_title(f"{title}: data + fits")
@@ -104,9 +107,9 @@ def plot_recovery(X, y, beta_true, beta_ours, beta_pkg=None, title="OLS recovery
     series = [("true", beta_true, "#27ae60", -bar_h)]
     if beta_pkg is not None:
         series.append(("package", beta_pkg, "#2980b9", 0.0))
-        series.append(("ours", beta_ours, "#c0392b", bar_h))
+        series.append(("hand-written", beta_ours, "#c0392b", bar_h))
     else:
-        series.append(("ours", beta_ours, "#c0392b", bar_h))
+        series.append(("hand-written", beta_ours, "#c0392b", bar_h))
 
     for label, vals, color, offset in series:
         bars = ax.barh(y_pos + offset, vals, height=bar_h, color=color, label=label)
@@ -157,7 +160,7 @@ def plot_logit_recovery(X, y, beta_true, beta_ours, beta_pkg=None, title="Logit 
     """
     2D logistic recovery plot.
 
-    Left: binary data + true/package/ours sigmoid curves P(y=1|x)
+    Left: binary data + true/package/hand-written sigmoid curves P(y=1|x)
     Right: horizontal coefficient bars (same style as OLS recovery)
     """
     X = np.asarray(X, dtype=float)
@@ -184,7 +187,7 @@ def plot_logit_recovery(X, y, beta_true, beta_ours, beta_pkg=None, title="Logit 
     ax.plot(xx, _sigmoid(beta_true[0] + beta_true[1] * xx), color="#27ae60", lw=2.2, label="true")
     if beta_pkg is not None:
         ax.plot(xx, _sigmoid(beta_pkg[0] + beta_pkg[1] * xx), color="#2980b9", lw=2.0, ls="--", label="package")
-    ax.plot(xx, _sigmoid(beta_ours[0] + beta_ours[1] * xx), color="#c0392b", lw=2.0, ls=":", label="ours")
+    ax.plot(xx, _sigmoid(beta_ours[0] + beta_ours[1] * xx), color="#c0392b", lw=2.0, ls=":", label="hand-written")
     ax.set_xlabel("x")
     ax.set_ylabel(r"$P(y=1\mid x)$")
     ax.set_ylim(-0.05, 1.05)
@@ -204,9 +207,9 @@ def plot_logit_recovery(X, y, beta_true, beta_ours, beta_pkg=None, title="Logit 
     series = [("true", beta_true, "#27ae60", -bar_h)]
     if beta_pkg is not None:
         series.append(("package", beta_pkg, "#2980b9", 0.0))
-        series.append(("ours", beta_ours, "#c0392b", bar_h))
+        series.append(("hand-written", beta_ours, "#c0392b", bar_h))
     else:
-        series.append(("ours", beta_ours, "#c0392b", bar_h))
+        series.append(("hand-written", beta_ours, "#c0392b", bar_h))
 
     for label, vals, color, offset in series:
         bars = ax.barh(y_pos + offset, vals, height=bar_h, color=color, label=label)
@@ -257,9 +260,9 @@ def _coef_hbar(ax, beta_true, beta_ours, beta_pkg=None, title="coefficients"):
     series = [("true", beta_true, "#27ae60", -bar_h)]
     if beta_pkg is not None:
         series.append(("package", beta_pkg, "#2980b9", 0.0))
-        series.append(("ours", beta_ours, "#c0392b", bar_h))
+        series.append(("hand-written", beta_ours, "#c0392b", bar_h))
     else:
-        series.append(("ours", beta_ours, "#c0392b", bar_h))
+        series.append(("hand-written", beta_ours, "#c0392b", bar_h))
 
     for label, vals, color, offset in series:
         bars = ax.barh(y_pos + offset, vals, height=bar_h, color=color, label=label)
@@ -315,7 +318,7 @@ def plot_poisson_recovery(X, y, beta_true, beta_ours, beta_pkg=None, title="Pois
     ax.plot(xx, np.exp(beta_true[0] + beta_true[1] * xx), color="#27ae60", lw=2.2, label="true mean")
     if beta_pkg is not None:
         ax.plot(xx, np.exp(beta_pkg[0] + beta_pkg[1] * xx), color="#2980b9", lw=2.0, ls="--", label="package")
-    ax.plot(xx, np.exp(beta_ours[0] + beta_ours[1] * xx), color="#c0392b", lw=2.0, ls=":", label="ours")
+    ax.plot(xx, np.exp(beta_ours[0] + beta_ours[1] * xx), color="#c0392b", lw=2.0, ls=":", label="hand-written")
     ax.set_xlabel("x")
     ax.set_ylabel(r"$E[y\mid x]=\exp(X\beta)$")
     ax.set_title(f"{title}: data + mean")

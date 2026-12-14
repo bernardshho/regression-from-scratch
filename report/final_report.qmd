@@ -29,10 +29,10 @@ TABLES = ROOT / "output" / "tables"
 def load_table(name):
     table = pd.read_csv(TABLES / name)
     return table.rename(columns={
-        "ours - true": "ours − true",
-        "ours - package": "ours − package",
-        "max ours - true": "max |ours − true|",
-        "max ours - package": "max |ours − package|",
+        "hand-written - true": "hand-written − true",
+        "hand-written - package": "hand-written − package",
+        "max hand-written - true": "max |hand-written − true|",
+        "max hand-written - package": "max |hand-written − package|",
     })
 
 
@@ -47,8 +47,8 @@ with open(TABLES / "run_metadata.json") as metadata_file:
 
 logit_iterations = int(validation.loc[validation["model"] == "Logit", "iterations"].iloc[0])
 poisson_iterations = int(validation.loc[validation["model"] == "Poisson", "iterations"].iloc[0])
-max_truth_error = validation["max |ours − true|"].max()
-max_package_error = validation["max |ours − package|"].max()
+max_truth_error = validation["max |hand-written − true|"].max()
+max_package_error = validation["max |hand-written − package|"].max()
 
 
 def number(value):
@@ -73,11 +73,11 @@ poisson_fit_settings = metadata["poisson_fit"]
 
 FORMATS = {
     "true": "{:.4f}",
-    "ours": "{:.6f}",
+    "hand-written": "{:.6f}",
     "package": "{:.6f}",
     "OLS, same data": "{:.6f}",
-    "ours − true": "{:+.4f}",
-    "ours − package": "{:+.1e}",
+    "hand-written − true": "{:+.4f}",
+    "hand-written − package": "{:+.1e}",
 }
 
 
@@ -129,11 +129,11 @@ The inputs are simulated, not observed. The simulation functions generate each d
 
 Simulated data are used because the true coefficients are known, so the recovered values can be compared with the truth. That comparison is not possible with real data.
 
-The limitation is that these datasets are well behaved by construction. There is one covariate, one seed per model, no collinear columns and no perfectly separated classes. They show the estimators working, not how they fail.
+The limitation is that these datasets are well behaved by construction. There is one covariate, one seed per model, no collinear columns and no perfectly separated classes. They show the estimators working, not how they fail. The simulated data also does not suffer from non-invertible matrices or other issues that can arise in real data.
 
 ## Methods
 
-Each estimator is a function in `src/` that takes a design matrix $X$ (with a column of ones for the intercept) and an outcome vector $y$. The coefficients are computed with explicit matrix products and `np.linalg.inv`, and no fitting routine from a package.
+Each estimator takes a design matrix $X$ (with a column of ones for the intercept) and an outcome vector $y$. The coefficients are computed with explicit matrix products; no fitting routine from a package.
 
 **OLS** minimizes $\lVert y - X\beta \rVert^2$, which gives
 
@@ -155,14 +155,14 @@ and updates $\beta \leftarrow \beta + \Delta\beta$. The loop stops when $\lVert 
 
 Every model is run through the same four steps:
 
-1. Simulate data with known coefficients.
+1. Simulate data with known coefficients, ie randomize the genreation of the design matrics and multiply by the true coefficients to get the outcome variable.
 2. Fit the model with a package: `statsmodels` (`OLS`, `Logit`, and `GLM` with a Poisson family) or `sklearn.linear_model.Ridge`.
 3. Fit the model with the hand-written function.
 4. Compare the true, hand-fitted and package coefficients in a table and a chart.
 
 ## Exploratory Analysis / Computational Results
 
-@tbl-data summarizes the three simulated datasets. The outcomes are of three different kinds: a continuous value, a 0/1 label and a non-negative count. A straight line is a reasonable mean for the first. It is not for the other two, because a probability must stay between 0 and 1 and a mean count must stay positive. That is why logistic and Poisson regression pass $\eta$ through a sigmoid or an exponential, and it is also why they lose the closed-form solution.
+@tbl-data summarizes the three simulated datasets. The outcomes are of three different kinds: a continuous value, a 0/1 label and a non-negative count.
 
 ```{python}
 #| label: tbl-data
@@ -178,7 +178,7 @@ data_summary.style.format({
 
 ## Main Results
 
-For each model, the figure shows the simulated data with the true, package and hand-fitted curves on the left, and the three sets of coefficients on the right. The table lists the true coefficients next to the recovered ones. "Ours" is the hand-written estimator.
+For each model, the figure shows the simulated data with the true values, statistical package and hand-fitted curves on the left, and the three sets of coefficients on the right. The table lists the true coefficients next to the recovered ones. "hand-written" is the hand-written estimator.
 
 ### OLS
 
@@ -239,12 +239,12 @@ Two independent checks support the results, and @tbl-validation puts them side b
 #| label: tbl-validation
 #| tbl-cap: "Largest absolute difference between the hand-fitted coefficients and the true values, and between the hand-fitted coefficients and the package."
 validation.style.format({
-    "max |ours − true|": "{:.4f}",
-    "max |ours − package|": "{:.1e}",
+    "max |hand-written − true|": "{:.4f}",
+    "max |hand-written − package|": "{:.1e}",
 }).hide(axis="index")
 ```
 
-The two columns answer different questions. The difference from the package says whether the code is right, and it is essentially zero for all four models. The difference from the truth says how much a sample of this size can reveal, and it is far larger. The package estimate is off from the truth by the same amount as ours, so that gap belongs to the data and not to the implementation.
+The two columns answer different questions. The difference from the package says whether the code is right, and it is essentially zero for all four models. The difference from the truth says how much a sample of this size can reveal, and it is far larger. The package estimate is off from the truth by the same amount as the hand-written estimate, so that gap belongs to the data and not to the implementation.
 
 The checks are narrow. Each model was run on one dataset with one seed and one covariate, and only the coefficients were compared. The standard errors that the functions also compute were not checked against the packages, and no difficult case, such as collinear columns or separated classes, was run.
 

@@ -35,9 +35,9 @@ with open(TABLES / "run_metadata.json") as metadata_file:
 def slide_table(model):
     table = pd.read_csv(TABLES / f"{model.lower()}_coefficients.csv")
     result = pd.DataFrame({
-        "Estimate": ["True", "Ours", "Package"],
-        "Intercept": [table.loc[0, "true"], table.loc[0, "ours"], table.loc[0, "package"]],
-        "Slope": [table.loc[1, "true"], table.loc[1, "ours"], table.loc[1, "package"]],
+        "Estimate": ["True", "Hand-written", "Package"],
+        "Intercept": [table.loc[0, "true"], table.loc[0, "hand-written"], table.loc[0, "package"]],
+        "Slope": [table.loc[1, "true"], table.loc[1, "hand-written"], table.loc[1, "package"]],
     })
     return result.style.format({"Intercept": "{:.3f}", "Slope": "{:.3f}"}).hide(axis="index")
 
@@ -56,7 +56,7 @@ ridge_lambda = metadata["ridge_lambda"]
 - Simulate one-covariate data with known $\beta$
 - Use a fixed seed so results are reproducible
 - Fit the same sample with our function and a package
-- Compare **true**, **ours** and **package**
+- Compare **true**, **hand-written** and **package**
 :::
 
 ::: {.column width="52%"}

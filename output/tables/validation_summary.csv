@@ -1,4 +1,4 @@
-model,method,iterations,converged,max ours - true,max ours - package
+model,method,iterations,converged,max hand-written - true,max hand-written - package
 OLS,closed form,,,0.01568699802732998,2.4424906541753444e-15
 Ridge,closed form,,,0.037353252293474304,1.5543122344752192e-15
 Logit,IRLS,6.0,True,0.23740782419139594,8.881784197001252e-16
