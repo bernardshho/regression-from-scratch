@@ -33,6 +33,8 @@ def ols(X, y):
     Returns:
         dict with beta, residuals, sigma2, cov, se, t, p, r2, adj_r2, n, p, df
     """
+
+    # turn this into an array
     X = np.asarray(X, dtype=float)
     y = np.asarray(y, dtype=float).ravel()
 
@@ -41,10 +43,17 @@ def ols(X, y):
     degrees_of_freedom = n - p
 
     # beta = (X^T X)^{-1} X^T y
+    # standard closed form solution for OLS
     XtX = X.T @ X # @ for matrix multiplication
+    # use numpy's inverse function to invert the matrix
+    # this has some built in safeguards for the matrix being singular or not invertible
     XtX_inv = np.linalg.inv(XtX)
     betas = XtX_inv @ (X.T @ y) # @ for matrix multiplication
 
+
+    ## Below are standard calculations for OLS
+    ## that other packages also provide.
+    
     # residuals e = y - X beta
     # fitted values compared to actual values gives the errors
     fitted = X @ betas 
@@ -84,12 +93,6 @@ def ols(X, y):
         "df": degrees_of_freedom,
     }
 
-
-def predict(X, beta):
-    """y_hat = X beta"""
-    return np.asarray(X, dtype=float) @ np.asarray(beta, dtype=float)
-
-
 if __name__ == "__main__":
     # toy design with intercept
     X = add_intercept(np.array([[2.0], [4.0], [6.0], [8.0]]))
@@ -101,4 +104,3 @@ if __name__ == "__main__":
     print("t:   ", out["t"])
     print("p:   ", out["p_values"])
     print("R^2: ", out["r2"])
-    print("pred:", predict(X, out["beta"]))
