@@ -1,4 +1,4 @@
 model,outcome,n,range of x,true intercept,true slope,mean of y,min of y,max of y
-OLS and ridge,continuous,100,0.0 to 10.0,1.5,0.8,5.791365489217985,-0.7154675314596988,11.252932447674876
-Logistic,0 or 1,200,0.0 to 10.0,-2.0,0.6,0.66,0.0,1.0
-Poisson,count,200,0.0 to 8.0,0.5,0.25,5.83,0.0,17.0
+OLS and ridge,continuous,100,0.0 to 10.0,2.0,0.7,5.74307450663946,-0.23017383642506806,10.780303633851918
+Logistic,0 or 1,200,0.0 to 10.0,-1.5,0.3,0.535,0.0,1.0
+Poisson,count,200,0.0 to 8.0,0.6,0.2,4.875,0.0,17.0

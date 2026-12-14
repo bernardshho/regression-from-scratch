@@ -80,6 +80,11 @@ def logit(X, y, max_iter=50, tol=1e-8):
         if step_norm < tol:
             break
 
+    # using the final set of betas, 
+    # calculate the 
+    #   predicted probabilities, 
+    #   weights 
+    #   covariance matrix
     eta = X @ betas
     mu = sigmoid(eta)
     mu = np.clip(mu, 1e-12, 1 - 1e-12)

@@ -2,8 +2,8 @@
   "ols_simulation": {
     "n": 100,
     "beta": [
-      1.5,
-      0.8
+      2.0,
+      0.7
     ],
     "sigma": 1.2,
     "x_range": [
@@ -15,8 +15,8 @@
   "ridge_simulation": {
     "n": 100,
     "beta": [
-      1.5,
-      0.8
+      2.0,
+      0.7
     ],
     "sigma": 1.2,
     "x_range": [
@@ -25,12 +25,12 @@
     ],
     "seed": 0
   },
-  "ridge_lambda": 10.0,
+  "ridge_lambda": 5.0,
   "logit_simulation": {
     "n": 200,
     "beta": [
-      -2.0,
-      0.6
+      -1.5,
+      0.3
     ],
     "x_range": [
       0.0,
@@ -41,8 +41,8 @@
   "poisson_simulation": {
     "n": 200,
     "beta": [
-      0.5,
-      0.25
+      0.6,
+      0.2
     ],
     "x_range": [
       0.0,
