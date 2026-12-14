@@ -2,7 +2,11 @@ import numpy as np
 
 
 def sigmoid(eta):
-    """μ = 1 / (1 + e^{-η}), stable for large |η|."""
+    """
+        Hand defined sigmoid function
+        - splits positive and negative eta values to avoid overflow
+        μ = 1 / (1 + e^{-η}), stable for large |η|.
+    """
     eta = np.asarray(eta, dtype=float)
     out = np.empty_like(eta, dtype=float)
     pos = eta >= 0
@@ -35,66 +39,41 @@ def logit(X, y, max_iter=50, tol=1e-8):
     Returns:
         dict with beta, fitted (probabilities), linear_predictor, etc.
     """
+    # convert inputs to NumPy arrays and flatten y to one dimension
     X = np.asarray(X, dtype=float)
     y = np.asarray(y, dtype=float).ravel()
-    assert set(np.unique(y)).issubset({0.0, 1.0}), "y must be 0/1"
+
 
     n, p = X.shape
 
+    # initialize beta's as all zeros
     # β^{(0)} — start at zeros (intercept & slopes)
     # β = [β_0, β_1, ..., β_{p-1}]
     betas = np.zeros(p)
     history = []
 
+    # cap the iterations in case the algorithm does not converge
     for it in range(max_iter):
-        # ----------------------------------------------------------
-        # Current linear predictor and mean under current β^{(t)}
-        #
-        #   η_i^{(t)} = x_i^T β^{(t)}
-        #   μ_i^{(t)} = sigmoid(η_i^{(t)}) = P(y_i=1 | x_i, β^{(t)})
-        # ----------------------------------------------------------
+
+        # calculate the current log-odds and predicted probabilities
         eta = X @ betas
         mu = sigmoid(eta)
-        mu = np.clip(mu, 1e-12, 1 - 1e-12)  # keep μ in (0,1) for logs/weights
 
-        # ----------------------------------------------------------
-        # IRLS weight for observation i:
-        #
-        #   w_i = μ_i (1 - μ_i)
-        #
-        # Score (gradient of log-likelihood) and Fisher info:
-        #
-        #   score = ∇ℓ(β)     = X^T (y - μ)
-        #   X^T W X           ≈ -Hessian  (curvature)
-        # ----------------------------------------------------------
+        # IRLS weight for observation i
         w = mu * (1.0 - mu)
         W = np.diag(w)                 # full diagonal weight matrix
         resid = y - mu
+        # calculate the log-likelihood gradient and Fisher information
         score = X.T @ resid            # ∇ℓ(β) = X^T (y - μ)
         XtWX = X.T @ W @ X             # X^T W X written out fully
 
-        # ----------------------------------------------------------
-        # Newton / IRLS step for the betas (same style as OLS inv):
-        #
-        #   Δβ  = (X^T W X)^{-1} X^T (y - μ)
-        #       = (X^T W X)^{-1} score
-        #
-        #   β^{(t+1)} = β^{(t)} + Δβ
-        #
-        # So each coefficient updates as:
-        #   β_j^{(t+1)} = β_j^{(t)} + (Δβ)_j
-        # ----------------------------------------------------------
+        # calculate the Newton step and update the coefficients
         XtWX_inv = np.linalg.inv(XtWX)
         delta_beta = XtWX_inv @ score   # Δβ
         betas = betas + delta_beta      # β^{(t+1)}
 
-        # ----------------------------------------------------------
-        # Stop when betas stop moving:
-        #
-        #   || β^{(t+1)} - β^{(t)} || = || Δβ || < tol
-        #
-        # (same idea as |value_{t+1} - value_t| < tol, but on β)
-        # ----------------------------------------------------------
+        # stop when betas stop changing
+        # step norm is the norm of the change in betas
         step_norm = np.linalg.norm(delta_beta)
         history.append(step_norm)
         if step_norm < tol:
