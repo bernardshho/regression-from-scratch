@@ -42,6 +42,9 @@ tbl_ridge = load_table("ridge_coefficients.csv")
 tbl_logit = load_table("logit_coefficients.csv")
 tbl_pois = load_table("poisson_coefficients.csv")
 validation = load_table("validation_summary.csv")
+validation["iterations"] = validation["iterations"].apply(
+    lambda value: "" if pd.isna(value) else str(int(value))
+)
 with open(TABLES / "run_metadata.json") as metadata_file:
     metadata = json.load(metadata_file)
 
@@ -190,7 +193,7 @@ For each model, the figure shows the simulated data with the true values, statis
 show(tbl_ols)
 ```
 
-The hand-fitted line and the package line lie on top of each other, and the coefficients agree to floating-point precision. Both are close to the true line but not equal to it.
+The hand-fitted line and the package line lie on top of each other, and the coefficients agree to floating-point precision. Both are close to the true line but not equal to it due to the random sample and not from the replication failing. 
 
 ### Ridge
 
@@ -202,7 +205,7 @@ The hand-fitted line and the package line lie on top of each other, and the coef
 show(tbl_ridge)
 ```
 
-The hand-written ridge matches `sklearn` to the same precision. Compared with OLS on the same data, the ridge slope is smaller. This is the penalty doing what it is meant to do: it pulls the slope toward zero, and the unpenalized intercept moves to compensate.
+The hand-written ridge matches the package used line to the same precision. Compared with OLS on the same data, the ridge slope is smaller. This is the penalty doing what it is meant to do: it pulls the slope toward zero, and the unpenalized intercept moves to compensate.
 
 ### Logistic regression
 
@@ -232,7 +235,7 @@ The same loop, with the mean and the weights swapped, reproduces the `statsmodel
 
 Two independent checks support the results, and @tbl-validation puts them side by side.
 
-- **Known truth.** The data were simulated from known coefficients, so a correct estimator must land near them. "Near" and not "on", because each estimate is computed from a finite random sample.
+- **Known truth.** The data were simulated from known coefficients, so a correct estimator must land near them. We expect it to land near and not on because the true values are random variables and the sample is only one draw from the distribution.
 - **Independent implementation.** The package fits the same model to the same data with its own code. The largest coefficient difference is `{python} f"{max_package_error:.1e}"`, which is at floating-point scale.
 
 ```{python}
