@@ -1,3 +1,5 @@
+"""Cursor used to generate code and walk through - i manually understood each line and added comments to understand implementation"""
+
 import numpy as np
 import matplotlib.pyplot as plt
 

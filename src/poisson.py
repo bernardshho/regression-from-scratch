@@ -1,3 +1,5 @@
+"""Cursor used to walk through code and get skeleton up, I manually filled in what was needed and commented per line to understand implementation"""
+
 import numpy as np
 from scipy import stats
 
