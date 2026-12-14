@@ -5,7 +5,7 @@ Hand implementations of classical regression estimators in NumPy:
 | Model | Method | File |
 |---|---|---|
 | OLS | closed-form normal equations | `src/ols.py` |
-| Ridge | closed-form with unpenalized intercept | `src/penalized.py` |
+| Ridge | closed-form with unpenalized intercept | `src/ridge.py` |
 | Logistic | IRLS / Newton–Raphson | `src/logit.py` |
 | Poisson | IRLS / Newton–Raphson (log link) | `src/poisson.py` |
 
@@ -38,7 +38,7 @@ regression-from-scratch/
 ├── src/
 │   ├── common.py             # data simulators
 │   ├── ols.py
-│   ├── penalized.py          # ridge
+│   ├── ridge.py
 │   ├── logit.py
 │   ├── poisson.py
 │   └── visualize.py
