@@ -13,7 +13,6 @@ def ridge(X, y, lam=1.0):
         D = diag(0, 1, 1, ..., 1)
         β̂ = (Xᵀ X + λ D)^{-1} Xᵀ y
 
-    Why ridge is easier than lasso: one matrix formula, no coordinate descent.
     """
     X = np.asarray(X, dtype=float)
     y = np.asarray(y, dtype=float).ravel()
@@ -24,6 +23,8 @@ def ridge(X, y, lam=1.0):
     D[0, 0] = 0.0
 
     # β = (Xᵀ X + λ D)^{-1} Xᵀ y
+    # closed form solution for ridge regression
+    # WITH a penalization factor for overfitting
     XtX = X.T @ X
     betas = np.linalg.inv(XtX + lam * D) @ (X.T @ y)
 
@@ -44,9 +45,11 @@ def ridge(X, y, lam=1.0):
     }
 
 
-def interpret_ridge(out, names=None):
-    """Print ridge coefficients and the role of λ."""
+def interpret_ridge(out, beta_ols, names=None):
+    """Compare ridge coefficients with OLS and describe the shrinkage."""
     betas = np.asarray(out["beta"], dtype=float).ravel()
+    beta_ols = np.asarray(beta_ols, dtype=float).ravel()
+
     if names is None:
         names = ["intercept", "slope"] if len(betas) == 2 else (
             ["intercept"] + [f"x{j}" for j in range(1, len(betas))]
@@ -55,15 +58,16 @@ def interpret_ridge(out, names=None):
     print("Ridge coefficient interpretations")
     print(f"(λ = {out['lam']:.4g}; intercept unpenalized, slopes shrunk toward 0)")
     print("-" * 72)
-    for name, b in zip(names, betas):
+    for name, b, b_ols in zip(names, betas, beta_ols):
         print(f"{name}:")
-        print(f"  beta    = {b:.4f}")
+        print(f"  ridge beta = {b:.4f}")
+        print(f"  OLS beta   = {b_ols:.4f}")
         if name == "intercept":
-            print("  meaning : fitted mean when predictors are 0 (not shrunk by λ)")
+            print("  meaning    : not penalized, but it can move when the slopes change")
         else:
-            print(
-                "  meaning : slope after L2 penalty; larger λ ⇒ closer to 0 "
-                "(more shrinkage)"
-            )
+            shrinkage = abs(b_ols) - abs(b)
+            percent = 100 * shrinkage / abs(b_ols) if b_ols != 0 else 0.0
+            print(f"  shrinkage toward 0 = {shrinkage:.4f} ({percent:.2f}%)")
+            print("  meaning    : the L2 penalty moved this slope toward zero")
         print()
     print(f"sigma2 (rough) = {out['sigma2']:.4f}")
