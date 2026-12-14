@@ -1,7 +1,7 @@
 import numpy as np
 
 
-def simulate_ols(n=100, beta=(1.5, 0.8), sigma=1.2, x_range=(0.0, 10.0), seed=0):
+def simulate_ols(n, beta, sigma, x_range, seed):
     """
     2D OLS data: one x, one y.
 
@@ -25,7 +25,7 @@ def simulate_ols(n=100, beta=(1.5, 0.8), sigma=1.2, x_range=(0.0, 10.0), seed=0)
     return X, y, beta_true
 
 
-def simulate_logistic(n=200, beta=(-2.0, 0.6), x_range=(0.0, 10.0), seed=0):
+def simulate_logistic(n, beta, x_range, seed):
     """
     2D logistic data: one x, binary y.
 
@@ -51,7 +51,7 @@ def simulate_logistic(n=200, beta=(-2.0, 0.6), x_range=(0.0, 10.0), seed=0):
     return X, y, beta_true
 
 
-def simulate_poisson(n=200, beta=(0.5, 0.25), x_range=(0.0, 8.0), seed=0):
+def simulate_poisson(n, beta, x_range, seed):
     """
     2D Poisson data: one x, count y.
 
@@ -74,7 +74,7 @@ def simulate_poisson(n=200, beta=(0.5, 0.25), x_range=(0.0, 8.0), seed=0):
     return X, y, beta_true
 
 
-def simulate_penalized(n=100, beta=(1.5, 0.8), sigma=1.2, x_range=(0.0, 10.0), seed=0):
+def simulate_penalized(n, beta, sigma, x_range, seed):
     """
     2D data for ridge (same Gaussian setup as OLS).
 
